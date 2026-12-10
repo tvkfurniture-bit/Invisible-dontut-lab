@@ -34,12 +34,6 @@ import {
   TextareaField,
 } from '../../components/ui/CommonUI';
 
-const ASSORTMENT_PRESETS = [
-  'All 6 Core Flavours (Lab Mix)',
-  'Chocolate Lovers Trio (Choco Bliss, White Choco, Choco Crunch)',
-  'Classic & Fruity Mix (Sugar Dust, Cinnamon Crunch, Strawberry Pop)',
-];
-
 const CORE_FLAVOUR_SWATCHES = [
   { label: 'Classic Sugar Dust', color: '#FDE68A' },
   { label: 'Cinnamon Crunch', color: '#D97706' },
@@ -70,7 +64,7 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
 
   const istToday = useMemo(() => getIstDateString(0), []);
   const [filter, setFilter] = useState<'ALL' | 'B2C_DONUT' | 'B2B_VADA'>('B2C_DONUT');
-  const [selectedGlazeByProd, setSelectedGlazeByProd] = useState<Record<string, string>>({});
+  const [qtyByProd, setQtyByProd] = useState<Record<string, number>>({});
   const [addonsByProd, setAddonsByProd] = useState<Record<string, string[]>>({});
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -92,6 +86,14 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
     [cart]
   );
 
+  const adjustCardQty = (productId: string, delta: number) => {
+    setQtyByProd((prev) => {
+      const current = prev[productId] || 1;
+      const next = Math.max(1, Math.min(20, current + delta));
+      return { ...prev, [productId]: next };
+    });
+  };
+
   const toggleAddon = (productId: string, addon: string) => {
     setAddonsByProd((prev) => {
       const current = prev[productId] || [];
@@ -107,23 +109,24 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
       onNavigate('/b2b-supply');
       return;
     }
-    const basePreset = selectedGlazeByProd[product.product_id] || ASSORTMENT_PRESETS[0];
+    const addQty = qtyByProd[product.product_id] || 1;
+    const baseLabel = product.flavors.join(', ');
     const selectedAddons = addonsByProd[product.product_id] || [];
     const glazeSummary =
       selectedAddons.length > 0
-        ? `${basePreset} + Add-ons: ${selectedAddons.join(', ')}`
-        : basePreset;
+        ? `${product.category} (${selectedAddons.join(', ')})`
+        : `${product.category}: ${baseLabel.slice(0, 75)}`;
 
     setCart((prev) => {
       const idx = prev.findIndex(
         (l) => l.product.product_id === product.product_id && l.glaze_theme === glazeSummary
       );
       if (idx >= 0) {
-        return prev.map((l, i) => (i === idx ? { ...l, qty: Math.min(50, l.qty + 1) } : l));
+        return prev.map((l, i) => (i === idx ? { ...l, qty: Math.min(50, l.qty + addQty) } : l));
       }
-      return [...prev, { product, qty: 1, glaze_theme: glazeSummary }];
+      return [...prev, { product, qty: addQty, glaze_theme: glazeSummary }];
     });
-    showToast(`Added ${product.name} to your box order.`, 'success');
+    showToast(`Added ${addQty}× ${product.name} to your box order.`, 'success');
   };
 
   const updateCartQty = (index: number, delta: number) => {
@@ -224,7 +227,7 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
               Mini Donut Gift Boxes &amp; Launch Assortment
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-[#5C3A35]">
-              Choose from <strong>3 box sizes</strong> (6, 12, 24 pcs) and <strong>2 signature combos</strong> across our <strong>6 core eggless flavours</strong>. Add your favourite toppings and pre-order direct with <strong>0% aggregator commission</strong>.
+              Choose from <strong>3 box sizes</strong> (6, 12, 24 pcs) and <strong>2 signature combos</strong> across our <strong>6 core eggless flavours</strong>. Pick complimentary add-ons and pre-order direct with <strong>0% aggregator commission</strong>.
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {CORE_FLAVOUR_SWATCHES.map((sw) => (
@@ -293,13 +296,17 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
         <div className="grid gap-6 sm:grid-cols-2 lg:col-span-8">
           {visibleProducts.map((prod) => {
             const isB2C = prod.channel === 'B2C_DONUT';
-            const selectedTheme = selectedGlazeByProd[prod.product_id] || ASSORTMENT_PRESETS[0];
             const activeAddons = addonsByProd[prod.product_id] || [];
+            const cardQty = qtyByProd[prod.product_id] || 1;
 
             return (
               <Card key={prod.product_id} className="flex flex-col justify-between transition hover:-translate-y-0.5">
                 <div>
-                  <ProductBoxArtwork imageKey={prod.image_key} name={prod.name} />
+                  <ProductBoxArtwork
+                    imageKey={prod.image_key}
+                    name={prod.name}
+                    packSize={prod.pack_size_pcs}
+                  />
                   <div className="mt-4 flex items-center justify-between gap-2">
                     <Badge tone={isB2C ? 'berry' : 'amber'}>
                       {prod.pack_size_pcs} Pcs • {prod.category}
@@ -333,60 +340,89 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
 
                   <p className="mt-1.5 text-sm leading-relaxed text-[#5C3A35]">{prod.description}</p>
 
-                  {isB2C && (
-                    <div className="mt-4 space-y-3">
-                      <SelectField
-                        label="Flavour Assortment"
-                        value={selectedTheme}
-                        onChange={(e) =>
-                          setSelectedGlazeByProd((prev) => ({
-                            ...prev,
-                            [prod.product_id]: e.target.value,
-                          }))
-                        }
-                        options={ASSORTMENT_PRESETS.map((g) => ({ value: g, label: g }))}
-                      />
+                  {/* Actual SKU Flavours */}
+                  <div className="mt-3">
+                    <p className="text-[11px] font-bold uppercase tracking-wide text-[#8C6660]">
+                      Included Flavours ({prod.pack_size_pcs} Pcs Total)
+                    </p>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {prod.flavors.map((fl) => (
+                        <span
+                          key={fl}
+                          className="rounded-full bg-[#F6EFE4] px-2.5 py-0.5 text-[11px] font-semibold text-[#2D1614]"
+                        >
+                          {fl}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
 
-                      <div>
+                  {isB2C && (
+                    <div className="mt-4">
+                      <div className="flex items-center justify-between">
                         <p className="text-[11px] font-bold uppercase tracking-wide text-[#5C3A35]">
-                          Simple Add-Ons (Optional)
+                          Simple Add-Ons
                         </p>
-                        <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-                          {SIMPLE_ADDONS.map((addon) => {
-                            const checked = activeAddons.includes(addon);
-                            return (
-                              <label
-                                key={addon}
-                                className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-semibold cursor-pointer transition ${
-                                  checked
-                                    ? 'border-[#FF2E7E] bg-[#FFE4F0]/60 text-[#BE1255]'
-                                    : 'border-[#EADBC6] bg-[#FFFDF9] text-[#5C3A35]'
-                                }`}
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  onChange={() => toggleAddon(prod.product_id, addon)}
-                                  className="accent-[#FF2E7E]"
-                                />
-                                <span>{addon}</span>
-                              </label>
-                            );
-                          })}
-                        </div>
+                        <span className="text-[11px] font-semibold text-[#059669]">Complimentary</span>
+                      </div>
+                      <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                        {SIMPLE_ADDONS.map((addon) => {
+                          const checked = activeAddons.includes(addon);
+                          return (
+                            <label
+                              key={addon}
+                              className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-semibold cursor-pointer transition ${
+                                checked
+                                  ? 'border-[#FF2E7E] bg-[#FFE4F0]/60 text-[#BE1255]'
+                                  : 'border-[#EADBC6] bg-[#FFFDF9] text-[#5C3A35]'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleAddon(prod.product_id, addon)}
+                                className="accent-[#FF2E7E]"
+                              />
+                              <span>{addon}</span>
+                            </label>
+                          );
+                        })}
                       </div>
                     </div>
                   )}
                 </div>
 
-                <div className="mt-5 flex gap-2 border-t border-[#F6EFE4] pt-4">
+                <div className="mt-5 flex items-center gap-2 border-t border-[#F6EFE4] pt-4">
+                  {isB2C && (
+                    <div className="inline-flex items-center rounded-xl border border-[#D8C09E] bg-white px-2 py-1.5">
+                      <button
+                        type="button"
+                        onClick={() => adjustCardQty(prod.product_id, -1)}
+                        aria-label={`Decrease box quantity for ${prod.name}`}
+                        className="p-1 text-[#5C3A35] hover:text-[#2D1614] cursor-pointer"
+                      >
+                        <Minus className="h-3.5 w-3.5" />
+                      </button>
+                      <span className="num-tabular min-w-[24px] text-center text-xs font-extrabold text-[#2D1614]">
+                        {cardQty}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => adjustCardQty(prod.product_id, 1)}
+                        aria-label={`Increase box quantity for ${prod.name}`}
+                        className="p-1 text-[#5C3A35] hover:text-[#2D1614] cursor-pointer"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
                   <Button
                     className="flex-1"
                     variant={isB2C ? 'primary' : 'amber'}
                     leftIcon={isB2C ? <Plus className="h-4 w-4" /> : undefined}
                     onClick={() => addToCart(prod)}
                   >
-                    {isB2C ? 'Add Box to Order' : 'B2B Partner Info'}
+                    {isB2C ? `Add ${cardQty} Box${cardQty > 1 ? 'es' : ''}` : 'B2B Partner Info'}
                   </Button>
                   <Button variant="outline" size="md" onClick={() => setDetailProduct(prod)}>
                     Specs
@@ -418,7 +454,7 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
                 <Gift className="mx-auto h-8 w-8 text-[#FF2E7E]" />
                 <p className="mt-2 text-sm font-semibold text-[#2D1614]">Your gift box cart is empty</p>
                 <p className="mt-1 text-xs text-[#5C3A35]">
-                  Pick a 6, 12, or 24-pc box or signature combo, select your add-ons, and customize your gift message.
+                  Pick a 6, 12, or 24-pc box or signature combo, select complimentary add-ons, and customize your gift message.
                 </p>
               </div>
             ) : (
@@ -551,7 +587,11 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
       >
         {detailProduct && (
           <div className="space-y-4">
-            <ProductBoxArtwork imageKey={detailProduct.image_key} name={detailProduct.name} />
+            <ProductBoxArtwork
+              imageKey={detailProduct.image_key}
+              name={detailProduct.name}
+              packSize={detailProduct.pack_size_pcs}
+            />
             <div className="flex items-center justify-between">
               <Badge tone={detailProduct.channel === 'B2B_VADA' ? 'amber' : 'berry'}>
                 SKU: {detailProduct.sku} • {detailProduct.pack_size_pcs} Pieces
@@ -573,7 +613,7 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
               <p className="pt-2">
                 {detailProduct.channel === 'B2B_VADA'
                   ? '• Portion: 20g raw batter | Fried at 175°C in Dedicated Drum A | 06:15–07:15 AM Thermal Drop.'
-                  : '• 100% Eggless • Fried at 180°C in Sweet Drum B • Optional add-ons: Chocolate drizzle, White chocolate drizzle, Sprinkles, Cinnamon sugar.'}
+                  : '• 100% Eggless • Fried at 180°C in Sweet Drum B • Complimentary add-ons: Chocolate drizzle, White chocolate drizzle, Sprinkles, Cinnamon sugar.'}
               </p>
             </div>
             <div className="flex justify-end gap-2">

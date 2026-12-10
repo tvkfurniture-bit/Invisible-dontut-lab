@@ -3,7 +3,7 @@ import { PublicSettings } from '../types';
 function readEnv(key: string): string {
   try {
     const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-    return (env && env[key]) ? String(env[key]).trim() : '';
+    return env && env[key] ? String(env[key]).trim() : '';
   } catch {
     return '';
   }
@@ -59,8 +59,8 @@ export const DEFAULT_PUBLIC_SETTINGS: PublicSettings = {
 export const CONFIGURABLE_SOCIAL_LINKS = [
   { key: 'instagram', label: 'Instagram', url: 'https://instagram.com/' },
   { key: 'facebook', label: 'Facebook', url: 'https://facebook.com/' },
-  { key: 'whatsapp', label: 'WhatsApp', url: '' }, // Dynamically uses settings.whatsapp_number
-  { key: 'gbp', label: 'Google Business Profile', url: '' }, // Dynamically uses settings.gbp_url
+  { key: 'whatsapp', label: 'WhatsApp', url: '' },
+  { key: 'gbp', label: 'Google Business Profile', url: '' },
 ];
 
 export const PRELAUNCH_STAGE_LABELS: Array<{ key: string; title: string; detail: string }> = [
@@ -74,6 +74,21 @@ export const PRELAUNCH_STAGE_LABELS: Array<{ key: string; title: string; detail:
   { key: 'stage7_shift1_b2b_pilot', title: 'Phase 7: Shift 1 B2B Pilot Drop', detail: '06:15 AM thermal carrier delivery & spot COD/UPI collection.' },
   { key: 'stage8_shift2_gbp_launch', title: 'Phase 8: Shift 2 GBP & Direct Launch', detail: 'Publish Garia GBP & WhatsApp 0%-commission celebration box ordering.' },
 ];
+
+/**
+ * Returns YYYY-MM-DD strictly in Asia/Kolkata (IST) timezone.
+ * Prevents off-by-one UTC date bugs between 00:00 and 05:29 AM IST.
+ */
+export function getIstDateString(offsetDays = 0): string {
+  const now = new Date();
+  const shifted = new Date(now.getTime() + offsetDays * 24 * 60 * 60 * 1000);
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(shifted);
+}
 
 export function roundCurrency(value: number): number {
   return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
@@ -117,7 +132,7 @@ export function calculateB2BVendorEconomics(
   const dailyWholesaleCost = roundCurrency(qty * wholesalePriceInr);
   const dailyVendorRevenue = roundCurrency(qty * vendorRetailPricePerPcInr);
   const dailyVendorGrossProfit = roundCurrency(dailyVendorRevenue - dailyWholesaleCost);
-  const monthlyVendorGrossProfit = roundCurrency(dailyVendorGrossProfit * 26); // 26 operating days
+  const monthlyVendorGrossProfit = roundCurrency(dailyVendorGrossProfit * 26);
   const vendorMarginPct =
     dailyVendorRevenue > 0 ? roundCurrency((dailyVendorGrossProfit / dailyVendorRevenue) * 100) : 0;
 

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Lock, ShieldCheck, Store, UserPlus } from 'lucide-react';
+import { Gift, Lock, ShieldCheck, Store, UserPlus } from 'lucide-react';
+import { getCapturedReferralCode } from '../../App';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { api } from '../../services/api';
@@ -106,17 +107,18 @@ export const LoginPage: React.FC<{ onNavigate: (path: RoutePath) => void }> = ({
 };
 
 /* ============================================================================
- * 2. B2C CUSTOMER REGISTRATION PAGE
+ * 2. B2C CUSTOMER REGISTRATION PAGE (AUTO-FILLS CAPTURED REFERRAL)
  * ============================================================================ */
 export const RegisterPage: React.FC<{ onNavigate: (path: RoutePath) => void }> = ({ onNavigate }) => {
   const { setAuthSession, backendConfigured } = useAuth();
   const { showToast } = useToast();
 
+  const capturedCode = getCapturedReferralCode();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
-  const [referredBy, setReferredBy] = useState('');
+  const [referredBy, setReferredBy] = useState(() => capturedCode);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -160,8 +162,15 @@ export const RegisterPage: React.FC<{ onNavigate: (path: RoutePath) => void }> =
 
         <h1 className="mt-3 text-2xl font-bold text-[#2D1614]">Create Your Account</h1>
         <p className="mt-1 text-xs text-[#5C3A35]">
-          Pre-order celebration mini donut boxes direct at 0% app markup, submit UPI UTRs, and track referrals.
+          Pre-order fresh 6-piece mini donut packs direct at 0% app markup, pool for free delivery, and share invites.
         </p>
+
+        {capturedCode && (
+          <div className="mt-4 flex items-center gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-2 text-xs font-semibold text-[#065F46]">
+            <Gift className="h-4 w-4 text-[#059669]" />
+            <span>Friend Invitation Applied: <strong>{capturedCode}</strong></span>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <InputField

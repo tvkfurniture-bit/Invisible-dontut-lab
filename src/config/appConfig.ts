@@ -218,9 +218,16 @@ export function buildWhatsAppUrl(phoneWithCode: string, message: string): string
   return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
 }
 
-export function buildViralInviteUrl(referralCode: string, targetPath = '/menu'): string {
-  if (typeof window === 'undefined') return targetPath;
-  const base = window.location.origin + window.location.pathname;
+export function buildViralInviteUrl(
+  referralCode: string,
+  targetPath = '/menu',
+  customBase?: string
+): string {
+  const base =
+    customBase ||
+    (typeof window !== 'undefined'
+      ? window.location.origin + window.location.pathname
+      : '');
   return `${base}#${targetPath}?ref=${encodeURIComponent(referralCode)}`;
 }
 

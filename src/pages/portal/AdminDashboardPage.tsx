@@ -80,7 +80,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [aggRef, setAggRef] = useState('');
   const [aggDate, setAggDate] = useState(() => getIstDateString(0));
 
-  // SKU Catalog Editor State (DEF-02)
+  // SKU Catalog Editor State
   const [skuId, setSkuId] = useState<string>('');
   const [skuCode, setSkuCode] = useState('');
   const [skuName, setSkuName] = useState('');
@@ -89,6 +89,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [skuPrice, setSkuPrice] = useState('189');
   const [skuCogs, setSkuCogs] = useState('47.16');
   const [skuPkgCost, setSkuPkgCost] = useState('21');
+  const [skuImageKey, setSkuImageKey] = useState('box_12_signature');
   const [skuDesc, setSkuDesc] = useState('');
   const [skuActive, setSkuActive] = useState(true);
   const [skuFeatured, setSkuFeatured] = useState(true);
@@ -199,6 +200,7 @@ export const AdminDashboardPage: React.FC = () => {
     setSkuPrice(String(p.base_price_inr));
     setSkuCogs(String(p.cogs_estimate_inr ?? 0));
     setSkuPkgCost(String(p.packaging_cost_inr ?? 0));
+    setSkuImageKey(p.image_key || 'box_12_signature');
     setSkuDesc(p.description || '');
     setSkuActive(p.is_active !== false && String(p.is_active).toUpperCase() !== 'FALSE');
     setSkuFeatured(Boolean(p.is_featured === true || String(p.is_featured).toUpperCase() === 'TRUE'));
@@ -213,6 +215,7 @@ export const AdminDashboardPage: React.FC = () => {
     setSkuPrice('189');
     setSkuCogs('47.16');
     setSkuPkgCost('21');
+    setSkuImageKey('box_12_signature');
     setSkuDesc('');
     setSkuActive(true);
     setSkuFeatured(false);
@@ -792,13 +795,13 @@ export const AdminDashboardPage: React.FC = () => {
             </Card>
           </div>
 
-          {/* SKU Catalog & Pricing Manager (DEF-02) */}
+          {/* SKU Catalog & Real Photo Manager */}
           {isSuperAdmin && (
             <div className="grid gap-6 lg:grid-cols-12">
               <Card className="lg:col-span-5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-lg font-bold text-[#2D1614]">
-                    {skuId ? 'Edit SKU & Pricing' : 'Add New Product SKU'}
+                    {skuId ? 'Edit SKU, Pricing & Photo' : 'Add New Product SKU'}
                   </h3>
                   {skuId && (
                     <Button size="sm" variant="ghost" onClick={resetSkuForm}>
@@ -819,6 +822,7 @@ export const AdminDashboardPage: React.FC = () => {
                         base_price_inr: Number(skuPrice),
                         cogs_estimate_inr: Number(skuCogs),
                         packaging_cost_inr: Number(skuPkgCost),
+                        image_key: skuImageKey,
                         description: skuDesc,
                         is_active: skuActive,
                         is_featured: skuFeatured,
@@ -826,13 +830,13 @@ export const AdminDashboardPage: React.FC = () => {
                       resetSkuForm();
                       await refreshBootstrap();
                       await loadOverview();
-                      showToast('Catalog SKU saved!', 'success');
+                      showToast('Catalog SKU & photo saved!', 'success');
                     });
                   }}
                   className="mt-4 space-y-3"
                 >
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <InputField label="SKU Code" required value={skuCode} onChange={(e) => setSkuCode(e.target.value)} placeholder="IDL-B2C-12-SIG" />
+                    <InputField label="SKU Code" required value={skuCode} onChange={(e) => setSkuCode(e.target.value)} placeholder="IDL-B2C-12-LOV" />
                     <SelectField
                       label="Channel"
                       value={skuChannel}
@@ -850,6 +854,13 @@ export const AdminDashboardPage: React.FC = () => {
                     <InputField label="Food COGS ₹" type="number" step="0.01" value={skuCogs} onChange={(e) => setSkuCogs(e.target.value)} />
                     <InputField label="Pack ₹" type="number" step="0.01" value={skuPkgCost} onChange={(e) => setSkuPkgCost(e.target.value)} />
                   </div>
+                  <InputField
+                    label="Product Photo URL / Repo Path / SVG Preset"
+                    value={skuImageKey}
+                    onChange={(e) => setSkuImageKey(e.target.value)}
+                    placeholder="./images/lover-12.jpg or Drive link or box_12_signature"
+                    helperText="Put photos in public/images/ (e.g. ./images/lover-12.jpg) or paste a public Google Drive file link."
+                  />
                   <TextareaField label="Description" rows={2} value={skuDesc} onChange={(e) => setSkuDesc(e.target.value)} />
                   <div className="flex flex-wrap gap-4 text-xs font-semibold text-[#5C3A35]">
                     <label className="flex items-center gap-2 cursor-pointer">
@@ -887,7 +898,7 @@ export const AdminDashboardPage: React.FC = () => {
                           <tr key={p.product_id}>
                             <td className="py-2.5 pr-3">
                               <p className="font-bold text-[#2D1614]">{p.name}</p>
-                              <p className="text-[#8C6660]">{p.sku} • {p.pack_size_pcs} pcs</p>
+                              <p className="text-[#8C6660]">{p.sku} • {p.image_key}</p>
                             </td>
                             <td className="num-tabular py-2.5 pr-3 font-bold">{formatInr(p.base_price_inr)}</td>
                             <td className="num-tabular py-2.5 pr-3">
@@ -1426,7 +1437,7 @@ export const AdminDashboardPage: React.FC = () => {
                     onClick={() =>
                       runAction('ai-copy', async () => {
                         const res = await api.runAutomationOrAi<AiInsightResponse>('AI_MARKETING_COPY', {
-                          sku_name: 'Signature 12-Pc Mini Donut Box',
+                          sku_name: '12-Piece Donut Lover Box',
                           price_inr: 189,
                           occasion: copyOccasion,
                         });

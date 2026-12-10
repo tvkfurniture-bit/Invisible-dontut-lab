@@ -28,7 +28,7 @@ export const BrandLogoMark: React.FC<{ size?: number }> = ({ size = 36 }) => (
 );
 
 /* ============================================================================
- * HELPER: SINGLE MINI DONUT SVG
+ * HELPER: SINGLE MINI DONUT SVG WITH GLOSSY GLAZE SHEEN
  * ============================================================================ */
 const MiniDonutSvg: React.FC<{
   cx: number;
@@ -48,21 +48,29 @@ const MiniDonutSvg: React.FC<{
   labelChar,
 }) => (
   <g transform={`translate(${cx}, ${cy})`}>
-    <circle cx="0" cy="3" r={r} fill="rgba(45,22,20,0.14)" />
+    <circle cx="0" cy="3.5" r={r} fill="rgba(45,22,20,0.16)" />
     <circle cx="0" cy="0" r={r} fill="#E5A567" />
-    <circle cx="0" cy="-1" r={r * 0.86} fill={glaze} />
+    <circle cx="0" cy="-1" r={r * 0.87} fill={glaze} />
+    {/* Glossy Glaze Highlight Arc */}
+    <path
+      d={`M ${-r * 0.55} ${-r * 0.25} A ${r * 0.62} ${r * 0.62} 0 0 1 ${r * 0.28} ${-r * 0.58}`}
+      stroke="rgba(255,255,255,0.45)"
+      strokeWidth={Math.max(2, r * 0.12)}
+      strokeLinecap="round"
+      fill="none"
+    />
     <circle cx="0" cy="0" r={r * 0.3} fill="#FFFDF9" />
     {/* Sprinkles */}
-    <rect x={-r * 0.55} y={-r * 0.45} width="5" height="2.2" rx="1.1" transform="rotate(-25)" fill={sprinkleA} />
-    <rect x={r * 0.25} y={-r * 0.55} width="5" height="2.2" rx="1.1" transform="rotate(28)" fill={sprinkleB} />
+    <rect x={-r * 0.55} y={-r * 0.42} width="5" height="2.2" rx="1.1" transform="rotate(-25)" fill={sprinkleA} />
+    <rect x={r * 0.25} y={-r * 0.52} width="5" height="2.2" rx="1.1" transform="rotate(28)" fill={sprinkleB} />
     <rect x={r * 0.35} y={r * 0.25} width="5" height="2.2" rx="1.1" transform="rotate(-35)" fill={sprinkleA} />
     <rect x={-r * 0.48} y={r * 0.32} width="5" height="2.2" rx="1.1" transform="rotate(22)" fill={sprinkleB} />
     {labelChar && (
       <g>
-        <circle cx="0" cy="0" r={r * 0.42} fill="#FFFFFF" />
+        <circle cx="0" cy="0" r={r * 0.44} fill="#FFFFFF" />
         <text
           x="0"
-          y="4"
+          y="4.2"
           textAnchor="middle"
           fontSize="12"
           fontWeight="800"
@@ -77,17 +85,16 @@ const MiniDonutSvg: React.FC<{
 );
 
 /* ============================================================================
- * 2. HERO CELEBRATION GIFT BOX VISUAL (INSPIRED BY ATTACHED PHOTOS)
+ * 2. HERO CELEBRATION GIFT BOX VISUAL
  * ============================================================================ */
 export const HeroCelebrationBoxVisual: React.FC = () => (
   <div className="relative mx-auto w-full max-w-lg select-none">
     <div className="animate-gentle-float relative overflow-hidden rounded-3xl border-2 border-[#EADBC6] bg-[#FFF8C9] p-4 sm:p-6 shadow-box">
-      {/* Mint Gift Lid Accent Strip */}
       <div className="mb-3 flex items-center justify-between rounded-2xl bg-[#6EE7B7]/45 px-4 py-2 border border-[#34D399]/50">
         <span className="font-display text-xs sm:text-sm font-bold text-[#065F46]">
           ✨ Fresh Eggless Mini Donut Box • Garia, Kolkata
         </span>
-        <span className="rounded-full bg-[#FF2E7E] px-2.5 py-0.5 text-[11px] font-bold text-white">
+        <span className="rounded-full bg-[#FF2E7E] px-2.5 py-0.5 text-[11px] font-bold text-white shadow-xs">
           ₹189 Direct
         </span>
       </div>
@@ -98,17 +105,14 @@ export const HeroCelebrationBoxVisual: React.FC = () => (
         role="img"
         aria-label="Open kraft and mint gift box filled with colourful glazed mini donuts"
       >
-        {/* Soft Mint & Blush Box Liner */}
         <rect x="20" y="28" width="420" height="252" rx="22" fill="#D4B483" stroke="#B6915B" strokeWidth="3" />
         <rect x="34" y="42" width="392" height="224" rx="16" fill="#FFE4F0" stroke="#F9A8D4" strokeWidth="2" />
 
-        {/* Subtle Gift Note Ribbon */}
-        <rect x="135" y="14" width="190" height="24" rx="12" fill="#34D399" />
+        <rect x="125" y="14" width="210" height="24" rx="12" fill="#34D399" />
         <text x="230" y="30" textAnchor="middle" fontSize="11" fontWeight="700" fill="#064E3B" fontFamily="Plus Jakarta Sans, sans-serif">
           SOMEONE IS THINKING OF YOU!
         </text>
 
-        {/* 12 Assorted Mini Donuts (4x3 grid) */}
         <MiniDonutSvg cx={92} cy={95} r={30} glaze="#FF2E7E" sprinkleA="#FFFFFF" sprinkleB="#38BDF8" labelChar="J" />
         <MiniDonutSvg cx={184} cy={95} r={30} glaze="#38BDF8" sprinkleA="#FDE047" sprinkleB="#FFFFFF" labelChar="O" />
         <MiniDonutSvg cx={276} cy={95} r={30} glaze="#34D399" sprinkleA="#FFFFFF" sprinkleB="#FF2E7E" labelChar="Y" />
@@ -125,13 +129,12 @@ export const HeroCelebrationBoxVisual: React.FC = () => (
         <MiniDonutSvg cx={368} cy={228} r={30} glaze="#4A2511" sprinkleA="#F9A8D4" sprinkleB="#FDE047" />
       </svg>
 
-      {/* Dual-Shift Transparency Footer Pill */}
       <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-        <div className="rounded-xl bg-white/90 px-3 py-2 border border-[#FDE68A]">
+        <div className="rounded-xl bg-white/95 px-3 py-2 border border-[#FDE68A]">
           <p className="font-bold text-[#92400E]">☀️ 5:30–9:30 AM</p>
           <p className="text-[#5C3A35]">B2B Medu Vada Supply</p>
         </div>
-        <div className="rounded-xl bg-white/90 px-3 py-2 border border-[#FFC9E1]">
+        <div className="rounded-xl bg-white/95 px-3 py-2 border border-[#FFC9E1]">
           <p className="font-bold text-[#BE1255]">🍩 2:00–8:00 PM</p>
           <p className="text-[#5C3A35]">B2C Mini Donut Boxes</p>
         </div>
@@ -141,64 +144,99 @@ export const HeroCelebrationBoxVisual: React.FC = () => (
 );
 
 /* ============================================================================
- * 3. PRODUCT SKU CUSTOM ARTWORK (NO BROKEN EXTERNAL IMAGES)
+ * 3. FULL-WIDTH PRODUCT SKU CUSTOM ARTWORK
  * ============================================================================ */
 export const ProductBoxArtwork: React.FC<{ imageKey: string; name: string }> = ({ imageKey, name }) => {
   if (imageKey === 'b2b_vada_pack') {
     return (
-      <svg viewBox="0 0 320 180" className="w-full h-44 rounded-xl bg-[#FFFBEB]" role="img" aria-label={name}>
-        <rect x="20" y="22" width="280" height="136" rx="18" fill="#FEF3C7" stroke="#F59E0B" strokeWidth="2" />
-        {/* Golden Crispy Medu Vadas */}
-        {[85, 160, 235].map((x, idx) => (
-          <g key={x} transform={`translate(${x}, ${idx === 1 ? 82 : 95})`}>
-            <circle cx="0" cy="4" r="30" fill="rgba(146,64,14,0.18)" />
-            <circle cx="0" cy="0" r="30" fill="#D97706" />
-            <circle cx="0" cy="-1" r="26" fill="#F59E0B" />
-            <circle cx="0" cy="0" r="9" fill="#FEF3C7" />
-            <circle cx="-12" cy="-8" r="2.2" fill="#451A03" />
-            <circle cx="14" cy="6" r="2" fill="#15803D" />
-            <circle cx="10" cy="-12" r="2" fill="#451A03" />
-          </g>
-        ))}
-        <rect x="78" y="130" width="164" height="22" rx="11" fill="#92400E" />
-        <text x="160" y="145" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#FFFFFF" fontFamily="Plus Jakarta Sans, sans-serif">
-          20g STANDARDIZED • ₹3.50/PC
-        </text>
-      </svg>
+      <div className="overflow-hidden rounded-2xl border-2 border-[#FDE68A] bg-gradient-to-br from-[#FFFBEB] via-[#FFFDF5] to-[#FEF3C7] p-3">
+        <svg viewBox="0 0 360 190" className="w-full h-auto" role="img" aria-label={name}>
+          {/* Subtle Warm Steam Wisps */}
+          <path d="M110 26 Q104 18 112 10" stroke="#F59E0B" strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.45" />
+          <path d="M180 22 Q174 14 182 6" stroke="#F59E0B" strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.55" />
+          <path d="M250 26 Q244 18 252 10" stroke="#F59E0B" strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.45" />
+
+          {/* Crisp Golden Medu Vadas */}
+          {[
+            { x: 92, y: 80, r: 34 },
+            { x: 180, y: 74, r: 37 },
+            { x: 268, y: 80, r: 34 },
+          ].map((v) => (
+            <g key={v.x} transform={`translate(${v.x}, ${v.y})`}>
+              <circle cx="0" cy="5" r={v.r} fill="rgba(146,64,14,0.16)" />
+              <circle cx="0" cy="0" r={v.r} fill="#D97706" />
+              <circle cx="0" cy="-1.5" r={v.r * 0.88} fill="#F59E0B" />
+              <path
+                d={`M ${-v.r * 0.55} ${-v.r * 0.25} A ${v.r * 0.6} ${v.r * 0.6} 0 0 1 ${v.r * 0.3} ${-v.r * 0.55}`}
+                stroke="#FDE68A"
+                strokeWidth="3"
+                strokeLinecap="round"
+                fill="none"
+                opacity="0.7"
+              />
+              <circle cx="0" cy="0" r={v.r * 0.28} fill="#FFFBEB" />
+              {/* Peppercorn & Curry Leaf flecks */}
+              <circle cx={-v.r * 0.42} cy={-v.r * 0.24} r="2.5" fill="#451A03" />
+              <circle cx={v.r * 0.46} cy={v.r * 0.2} r="2.3" fill="#15803D" />
+              <circle cx={v.r * 0.32} cy={-v.r * 0.36} r="2.2" fill="#451A03" />
+            </g>
+          ))}
+
+          {/* Clear Spec Pill with Generous Breathing Room */}
+          <rect x="64" y="142" width="232" height="28" rx="14" fill="#92400E" />
+          <text
+            x="180"
+            y="160"
+            textAnchor="middle"
+            fontSize="11.5"
+            fontWeight="700"
+            fill="#FFFFFF"
+            fontFamily="Plus Jakarta Sans, sans-serif"
+          >
+            20g STANDARDIZED • ₹3.50 / PC
+          </text>
+        </svg>
+      </div>
     );
   }
 
   const is24 = imageKey.includes('24');
   const is6 = imageKey.includes('6');
-  const bg = is24 ? '#ECFDF5' : is6 ? '#F0F9FF' : '#FFF8C9';
-  const boxFill = is24 ? '#A7F3D0' : '#E5D3B3';
+  const wrapBg = is24
+    ? 'border-[#A7F3D0] bg-gradient-to-br from-[#ECFDF5] to-[#D1FAE5]/60'
+    : is6
+    ? 'border-[#BAE6FD] bg-gradient-to-br from-[#F0F9FF] to-[#E0F2FE]/70'
+    : 'border-[#FDE68A] bg-gradient-to-br from-[#FFF8C9] to-[#FFE4F0]/60';
+  const boxFill = is24 ? '#6EE7B7' : '#D9BE94';
 
   return (
-    <svg viewBox="0 0 320 180" className="w-full h-44 rounded-xl" style={{ backgroundColor: bg }} role="img" aria-label={name}>
-      <rect x="26" y="20" width="268" height="140" rx="16" fill={boxFill} stroke="#C6A97D" strokeWidth="2" />
-      <rect x="36" y="30" width="248" height="120" rx="12" fill="#FFE4F0" />
-      {is6 ? (
-        <>
-          <MiniDonutSvg cx={96} cy={66} r={22} glaze="#FF2E7E" />
-          <MiniDonutSvg cx={160} cy={66} r={22} glaze="#4A2511" />
-          <MiniDonutSvg cx={224} cy={66} r={22} glaze="#38BDF8" />
-          <MiniDonutSvg cx={96} cy={116} r={22} glaze="#FBBF24" />
-          <MiniDonutSvg cx={160} cy={116} r={22} glaze="#34D399" />
-          <MiniDonutSvg cx={224} cy={116} r={22} glaze="#FF2E7E" />
-        </>
-      ) : (
-        <>
-          <MiniDonutSvg cx={76} cy={64} r={20} glaze="#FF2E7E" labelChar={is24 ? 'H' : undefined} />
-          <MiniDonutSvg cx={132} cy={64} r={20} glaze="#38BDF8" labelChar={is24 ? 'B' : undefined} />
-          <MiniDonutSvg cx={188} cy={64} r={20} glaze="#34D399" labelChar={is24 ? 'D' : undefined} />
-          <MiniDonutSvg cx={244} cy={64} r={20} glaze="#4A2511" />
-          <MiniDonutSvg cx={76} cy={114} r={20} glaze="#FBBF24" />
-          <MiniDonutSvg cx={132} cy={114} r={20} glaze="#FF2E7E" />
-          <MiniDonutSvg cx={188} cy={114} r={20} glaze="#4A2511" />
-          <MiniDonutSvg cx={244} cy={114} r={20} glaze="#38BDF8" />
-        </>
-      )}
-    </svg>
+    <div className={`overflow-hidden rounded-2xl border-2 p-2.5 ${wrapBg}`}>
+      <svg viewBox="0 0 360 190" className="w-full h-auto" role="img" aria-label={name}>
+        <rect x="14" y="12" width="332" height="166" rx="18" fill={boxFill} stroke="#B89768" strokeWidth="2" />
+        <rect x="24" y="22" width="312" height="146" rx="13" fill="#FFE4F0" />
+        {is6 ? (
+          <>
+            <MiniDonutSvg cx={102} cy={66} r={24} glaze="#FF2E7E" />
+            <MiniDonutSvg cx={180} cy={66} r={24} glaze="#4A2511" />
+            <MiniDonutSvg cx={258} cy={66} r={24} glaze="#38BDF8" />
+            <MiniDonutSvg cx={102} cy={124} r={24} glaze="#FBBF24" />
+            <MiniDonutSvg cx={180} cy={124} r={24} glaze="#34D399" />
+            <MiniDonutSvg cx={258} cy={124} r={24} glaze="#FF2E7E" />
+          </>
+        ) : (
+          <>
+            <MiniDonutSvg cx={78} cy={66} r={22} glaze="#FF2E7E" labelChar={is24 ? 'H' : undefined} />
+            <MiniDonutSvg cx={146} cy={66} r={22} glaze="#38BDF8" labelChar={is24 ? 'B' : undefined} />
+            <MiniDonutSvg cx={214} cy={66} r={22} glaze="#34D399" labelChar={is24 ? 'D' : undefined} />
+            <MiniDonutSvg cx={282} cy={66} r={22} glaze="#4A2511" />
+            <MiniDonutSvg cx={78} cy={124} r={22} glaze="#FBBF24" />
+            <MiniDonutSvg cx={146} cy={124} r={22} glaze="#FF2E7E" />
+            <MiniDonutSvg cx={214} cy={124} r={22} glaze="#4A2511" />
+            <MiniDonutSvg cx={282} cy={124} r={22} glaze="#38BDF8" />
+          </>
+        )}
+      </svg>
+    </div>
   );
 };
 
@@ -207,37 +245,37 @@ export const ProductBoxArtwork: React.FC<{ imageKey: string; name: string }> = (
  * ============================================================================ */
 export const DualShiftKitchenDiagram: React.FC = () => (
   <div className="grid gap-4 md:grid-cols-3">
-    <div className="rounded-2xl border-2 border-[#FDE68A] bg-[#FFFBEB] p-5">
+    <div className="rounded-2xl border-2 border-[#FDE68A] bg-[#FFFBEB] p-5 shadow-xs">
       <div className="flex items-center justify-between">
         <span className="rounded-full bg-[#F59E0B] px-3 py-1 text-xs font-bold text-white">SHIFT 1 • 05:30–09:30 AM</span>
         <span className="text-lg" aria-hidden="true">🥯</span>
       </div>
       <h4 className="mt-3 text-base font-bold text-[#2D1614]">B2B Medu Vada Engine</h4>
-      <p className="mt-1.5 text-sm text-[#5C3A35]">
+      <p className="mt-1.5 text-sm leading-relaxed text-[#5C3A35]">
         Room 1 grinds Urad Dal (2.065 kg batter/kg dal). OFS-01 fries 180 pcs/hr in <strong>Drum A (Savory Oil)</strong> for 06:15 AM stall drops.
       </p>
       <p className="mt-3 text-xs font-bold text-[#92400E]">8:00 PM Cutoff → Auto Prep Sheet</p>
     </div>
 
-    <div className="rounded-2xl border-2 border-[#BAE6FD] bg-[#F0F9FF] p-5">
+    <div className="rounded-2xl border-2 border-[#BAE6FD] bg-[#F0F9FF] p-5 shadow-xs">
       <div className="flex items-center justify-between">
         <span className="rounded-full bg-[#0284C7] px-3 py-1 text-xs font-bold text-white">GATE • 09:30–11:00 AM</span>
         <span className="text-lg" aria-hidden="true">🧼</span>
       </div>
       <h4 className="mt-3 text-base font-bold text-[#2D1614]">90-Min Sanitation Changeover</h4>
-      <p className="mt-1.5 text-sm text-[#5C3A35]">
+      <p className="mt-1.5 text-sm leading-relaxed text-[#5C3A35]">
         Savory Drum A drained &amp; sealed. Hopper hot-washed &amp; sanitized. Sweet <strong>Drum B Oil</strong> loaded with strict zero-odor sign-off.
       </p>
       <p className="mt-3 text-xs font-bold text-[#0369A1]">Zero Flavor Cross-Contamination</p>
     </div>
 
-    <div className="rounded-2xl border-2 border-[#FFC9E1] bg-[#FFE4F0]/60 p-5">
+    <div className="rounded-2xl border-2 border-[#FFC9E1] bg-[#FFE4F0]/60 p-5 shadow-xs">
       <div className="flex items-center justify-between">
         <span className="rounded-full bg-[#FF2E7E] px-3 py-1 text-xs font-bold text-white">SHIFT 2 • 02:00–08:00 PM</span>
         <span className="text-lg" aria-hidden="true">🍩</span>
       </div>
       <h4 className="mt-3 text-base font-bold text-[#2D1614]">B2C Invisible Donut Lab</h4>
-      <p className="mt-1.5 text-sm text-[#5C3A35]">
+      <p className="mt-1.5 text-sm leading-relaxed text-[#5C3A35]">
         Eggless mini donuts fried at 180°C, glazed in Room 2 Clean Zone with Morde chocolate &amp; sprinkles in 8 minutes per box.
       </p>
       <p className="mt-3 text-xs font-bold text-[#BE1255]">Direct Boxes + Zomato &amp; Swiggy</p>

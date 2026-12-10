@@ -1,10 +1,12 @@
 import {
   BRAND_CONFIG,
   buildUpiIntentUri,
+  buildViralInviteUrl,
   buildWhatsAppUrl,
   calculateB2BVendorEconomics,
   calculateB2CChannelEconomics,
   calculateBatterRequirements,
+  calculateDirectDeliveryFee,
   roundCurrency,
 } from '../src/config/appConfig';
 
@@ -112,4 +114,28 @@ runTest('7. WhatsApp & Zero-Fee UPI deep-link builders', () => {
   assertOk(validUpi.includes('am=189.00'), 'valid fixed 2-decimal INR amount');
 });
 
-console.log('=== All 7 Deterministic Unit Tests Passed ===');
+runTest('8. Deterministic Hyperlocal Delivery Fee & Group-Buy Free-Delivery Threshold', () => {
+  // Test Pickup is always free
+  const pickup = calculateDirectDeliveryFee(119, 'PICKUP_GARIA', 35, 350);
+  assertEqual(pickup.deliveryFeeInr, 0, 'Pickup delivery fee is 0');
+  assertEqual(pickup.isFreeDelivery, true, 'Pickup is marked free');
+
+  // Test single 6-pack below threshold incurs ₹35 fee
+  const belowThreshold = calculateDirectDeliveryFee(119, 'LOCAL_DELIVERY', 35, 350);
+  assertEqual(belowThreshold.deliveryFeeInr, 35, 'Below threshold incurs configured ₹35 fee');
+  assertEqual(belowThreshold.isFreeDelivery, false, 'Marked not free');
+  assertEqual(belowThreshold.freeThresholdDeficit, 231, 'Deficit to free delivery is ₹231');
+
+  // Test pooling 3 packs (3 x 119 = 357) triggers free delivery
+  const pooledOrder = calculateDirectDeliveryFee(357, 'LOCAL_DELIVERY', 35, 350);
+  assertEqual(pooledOrder.deliveryFeeInr, 0, 'Pooled order >= ₹350 has 0 delivery fee');
+  assertEqual(pooledOrder.isFreeDelivery, true, 'Pooled order marked free');
+  assertEqual(pooledOrder.freeThresholdDeficit, 0, 'Deficit is 0');
+});
+
+runTest('9. Viral invite link builder encodes referral parameter cleanly', () => {
+  const invite = buildViralInviteUrl('IDL-TEST', '/menu');
+  assertOk(invite.includes('#/menu?ref=IDL-TEST'), 'Invite URL includes hash route and ref parameter');
+});
+
+console.log('=== All 9 Deterministic Unit Tests Passed ===');

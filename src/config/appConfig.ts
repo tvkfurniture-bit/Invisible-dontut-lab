@@ -41,6 +41,8 @@ export const BRAND_CONFIG = {
     box12TotalCogsInr: 68.16,
     box12DirectRetailInr: 189.0,
     aggregatorDefaultCommissionPct: 28,
+    localDeliveryFeeInr: 35,
+    freeDeliveryThresholdInr: 350,
   },
 } as const;
 
@@ -48,10 +50,13 @@ export const DEFAULT_PUBLIC_SETTINGS: PublicSettings = {
   business_name: BRAND_CONFIG.name,
   facility_address: BRAND_CONFIG.location,
   upi_vpa: '',
-  whatsapp_number: readEnv('VITE_BUSINESS_WHATSAPP') || '919000000000',
+  whatsapp_number: readEnv('VITE_BUSINESS_WHATSAPP') || '919875450661',
   zomato_url: readEnv('VITE_ZOMATO_URL'),
   swiggy_url: readEnv('VITE_SWIGGY_URL'),
   gbp_url: readEnv('VITE_GBP_URL'),
+  local_delivery_fee_inr: BRAND_CONFIG.auditedUnitEconomics.localDeliveryFeeInr,
+  free_delivery_threshold_inr: BRAND_CONFIG.auditedUnitEconomics.freeDeliveryThresholdInr,
+  viral_offer_text: 'Pool ₹350+ with friends for FREE Garia delivery & share your invite link!',
   b2b_cutoff_hour_ist: BRAND_CONFIG.b2bDefaultCutoffHourIst,
   b2b_default_unit_price_inr: BRAND_CONFIG.auditedUnitEconomics.meduVadaWholesaleDefaultInr,
 };
@@ -77,7 +82,6 @@ export const PRELAUNCH_STAGE_LABELS: Array<{ key: string; title: string; detail:
 
 /**
  * Returns YYYY-MM-DD strictly in Asia/Kolkata (IST) timezone.
- * Prevents off-by-one UTC date bugs between 00:00 and 05:29 AM IST.
  */
 export function getIstDateString(offsetDays = 0): string {
   const now = new Date();
@@ -177,10 +181,47 @@ export function calculateB2CChannelEconomics(
   };
 }
 
+/**
+ * Deterministic Hyperlocal Delivery Fee Calculator (Group-Buy Free Delivery Upsell)
+ */
+export function calculateDirectDeliveryFee(
+  subtotalInr: number,
+  fulfillmentType: 'PICKUP_GARIA' | 'LOCAL_DELIVERY',
+  configuredFeeInr = 35,
+  freeThresholdInr = 350
+) {
+  const subtotal = Math.max(0, Number(subtotalInr) || 0);
+  if (fulfillmentType === 'PICKUP_GARIA') {
+    return {
+      deliveryFeeInr: 0,
+      freeThresholdDeficit: 0,
+      isFreeDelivery: true,
+      freeThresholdInr,
+    };
+  }
+
+  const isFreeDelivery = subtotal >= freeThresholdInr;
+  const deliveryFeeInr = isFreeDelivery ? 0 : Math.max(0, Number(configuredFeeInr) || 0);
+  const freeThresholdDeficit = isFreeDelivery ? 0 : roundCurrency(freeThresholdInr - subtotal);
+
+  return {
+    deliveryFeeInr,
+    freeThresholdDeficit,
+    isFreeDelivery,
+    freeThresholdInr,
+  };
+}
+
 export function buildWhatsAppUrl(phoneWithCode: string, message: string): string {
   const digits = String(phoneWithCode || '').replace(/\D/g, '');
   const cleanPhone = digits.length === 10 ? '91' + digits : digits;
   return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
+}
+
+export function buildViralInviteUrl(referralCode: string, targetPath = '/menu'): string {
+  if (typeof window === 'undefined') return targetPath;
+  const base = window.location.origin + window.location.pathname;
+  return `${base}#${targetPath}?ref=${encodeURIComponent(referralCode)}`;
 }
 
 export function buildUpiIntentUri(

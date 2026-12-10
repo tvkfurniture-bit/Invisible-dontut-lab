@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 
 /* ============================================================================
  * 1. BRAND LOGO MARK (HEADER & FOOTER)
@@ -51,7 +51,6 @@ const MiniDonutSvg: React.FC<{
     <circle cx="0" cy="3.5" r={r} fill="rgba(45,22,20,0.16)" />
     <circle cx="0" cy="0" r={r} fill="#E5A567" />
     <circle cx="0" cy="-1" r={r * 0.87} fill={glaze} />
-    {/* Glossy Glaze Highlight Arc */}
     <path
       d={`M ${-r * 0.55} ${-r * 0.25} A ${r * 0.62} ${r * 0.62} 0 0 1 ${r * 0.28} ${-r * 0.58}`}
       stroke="rgba(255,255,255,0.45)"
@@ -60,7 +59,6 @@ const MiniDonutSvg: React.FC<{
       fill="none"
     />
     <circle cx="0" cy="0" r={r * 0.3} fill="#FFFDF9" />
-    {/* Sprinkles */}
     <rect x={-r * 0.55} y={-r * 0.42} width="5" height="2.2" rx="1.1" transform="rotate(-25)" fill={sprinkleA} />
     <rect x={r * 0.25} y={-r * 0.52} width="5" height="2.2" rx="1.1" transform="rotate(28)" fill={sprinkleB} />
     <rect x={r * 0.35} y={r * 0.25} width="5" height="2.2" rx="1.1" transform="rotate(-35)" fill={sprinkleA} />
@@ -144,19 +142,62 @@ export const HeroCelebrationBoxVisual: React.FC = () => (
 );
 
 /* ============================================================================
- * 3. FULL-WIDTH PRODUCT SKU CUSTOM ARTWORK
+ * 3. PRODUCT IMAGE RENDERER (REAL PHOTO URL / REPO PATH + SVG FALLBACK)
  * ============================================================================ */
+function resolveProductImageUrl(imageKey: string): string | null {
+  const raw = String(imageKey || '').trim();
+  if (!raw) return null;
+
+  // Google Drive share link conversion
+  const driveMatch =
+    raw.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/) ||
+    raw.match(/drive\.google\.com\/open\?id=([A-Za-z0-9_-]+)/);
+  if (driveMatch && driveMatch[1]) {
+    return `https://drive.google.com/thumbnail?id=${driveMatch[1]}&sz=w1000`;
+  }
+
+  if (
+    raw.startsWith('https://') ||
+    raw.startsWith('http://') ||
+    raw.startsWith('./') ||
+    raw.startsWith('/')
+  ) {
+    return raw;
+  }
+
+  return null;
+}
+
 export const ProductBoxArtwork: React.FC<{ imageKey: string; name: string }> = ({ imageKey, name }) => {
+  const photoUrl = resolveProductImageUrl(imageKey);
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [imageKey]);
+
+  if (photoUrl && !imgFailed) {
+    return (
+      <div className="overflow-hidden rounded-2xl border-2 border-[#EADBC6] bg-[#FFFDF9]">
+        <img
+          src={photoUrl}
+          alt={name}
+          loading="lazy"
+          onError={() => setImgFailed(true)}
+          className="aspect-[16/10] w-full object-cover"
+        />
+      </div>
+    );
+  }
+
   if (imageKey === 'b2b_vada_pack') {
     return (
       <div className="overflow-hidden rounded-2xl border-2 border-[#FDE68A] bg-gradient-to-br from-[#FFFBEB] via-[#FFFDF5] to-[#FEF3C7] p-3">
         <svg viewBox="0 0 360 190" className="w-full h-auto" role="img" aria-label={name}>
-          {/* Subtle Warm Steam Wisps */}
           <path d="M110 26 Q104 18 112 10" stroke="#F59E0B" strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.45" />
           <path d="M180 22 Q174 14 182 6" stroke="#F59E0B" strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.55" />
           <path d="M250 26 Q244 18 252 10" stroke="#F59E0B" strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.45" />
 
-          {/* Crisp Golden Medu Vadas */}
           {[
             { x: 92, y: 80, r: 34 },
             { x: 180, y: 74, r: 37 },
@@ -175,14 +216,12 @@ export const ProductBoxArtwork: React.FC<{ imageKey: string; name: string }> = (
                 opacity="0.7"
               />
               <circle cx="0" cy="0" r={v.r * 0.28} fill="#FFFBEB" />
-              {/* Peppercorn & Curry Leaf flecks */}
               <circle cx={-v.r * 0.42} cy={-v.r * 0.24} r="2.5" fill="#451A03" />
               <circle cx={v.r * 0.46} cy={v.r * 0.2} r="2.3" fill="#15803D" />
               <circle cx={v.r * 0.32} cy={-v.r * 0.36} r="2.2" fill="#451A03" />
             </g>
           ))}
 
-          {/* Clear Spec Pill with Generous Breathing Room */}
           <rect x="64" y="142" width="232" height="28" rx="14" fill="#92400E" />
           <text
             x="180"

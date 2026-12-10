@@ -9,6 +9,7 @@ import {
   DatabaseBackup,
   IndianRupee,
   Layers,
+  Pencil,
   Printer,
   RefreshCw,
   Settings,
@@ -23,12 +24,13 @@ import {
   calculateB2CChannelEconomics,
   calculateBatterRequirements,
   formatInr,
+  getIstDateString,
   PRELAUNCH_STAGE_LABELS,
 } from '../../config/appConfig';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { api } from '../../services/api';
-import { AdminOverviewData, AiInsightResponse, PrelaunchChecklist } from '../../types';
+import { AdminOverviewData, AiInsightResponse, PrelaunchChecklist, Product } from '../../types';
 import {
   B2CChannelSplitChart,
   CapitalCapGauge,
@@ -76,10 +78,23 @@ export const AdminDashboardPage: React.FC = () => {
   const [aggGst, setAggGst] = useState('0');
   const [aggPkg, setAggPkg] = useState('21');
   const [aggRef, setAggRef] = useState('');
-  const [aggDate, setAggDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [aggDate, setAggDate] = useState(() => getIstDateString(0));
+
+  // SKU Catalog Editor State (DEF-02)
+  const [skuId, setSkuId] = useState<string>('');
+  const [skuCode, setSkuCode] = useState('');
+  const [skuName, setSkuName] = useState('');
+  const [skuChannel, setSkuChannel] = useState<'B2C_DONUT' | 'B2B_VADA'>('B2C_DONUT');
+  const [skuPackSize, setSkuPackSize] = useState('12');
+  const [skuPrice, setSkuPrice] = useState('189');
+  const [skuCogs, setSkuCogs] = useState('47.16');
+  const [skuPkgCost, setSkuPkgCost] = useState('21');
+  const [skuDesc, setSkuDesc] = useState('');
+  const [skuActive, setSkuActive] = useState(true);
+  const [skuFeatured, setSkuFeatured] = useState(true);
 
   // Production / QA Form State
-  const [batchDate, setBatchDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [batchDate, setBatchDate] = useState(() => getIstDateString(0));
   const [batchShift, setBatchShift] = useState<'MORNING_B2B' | 'MIDDAY_QA' | 'EVENING_B2C'>('MORNING_B2B');
   const [plannedUnits, setPlannedUnits] = useState('150');
   const [actualUnits, setActualUnits] = useState('150');
@@ -130,12 +145,7 @@ export const AdminDashboardPage: React.FC = () => {
   }, [loadOverview]);
 
   const isSuperAdmin = user?.role === 'ADMIN';
-
-  const tomorrowDate = useMemo(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    return d.toISOString().slice(0, 10);
-  }, []);
+  const tomorrowDate = useMemo(() => getIstDateString(1), []);
 
   const tomorrowB2BTotalPcs = useMemo(() => {
     if (!data) return 0;
@@ -178,6 +188,34 @@ export const AdminDashboardPage: React.FC = () => {
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to save stage.', 'error');
     }
+  };
+
+  const loadSkuForEdit = (p: Product) => {
+    setSkuId(p.product_id);
+    setSkuCode(p.sku);
+    setSkuName(p.name);
+    setSkuChannel(p.channel);
+    setSkuPackSize(String(p.pack_size_pcs));
+    setSkuPrice(String(p.base_price_inr));
+    setSkuCogs(String(p.cogs_estimate_inr ?? 0));
+    setSkuPkgCost(String(p.packaging_cost_inr ?? 0));
+    setSkuDesc(p.description || '');
+    setSkuActive(p.is_active !== false && String(p.is_active).toUpperCase() !== 'FALSE');
+    setSkuFeatured(Boolean(p.is_featured === true || String(p.is_featured).toUpperCase() === 'TRUE'));
+  };
+
+  const resetSkuForm = () => {
+    setSkuId('');
+    setSkuCode('');
+    setSkuName('');
+    setSkuChannel('B2C_DONUT');
+    setSkuPackSize('12');
+    setSkuPrice('189');
+    setSkuCogs('47.16');
+    setSkuPkgCost('21');
+    setSkuDesc('');
+    setSkuActive(true);
+    setSkuFeatured(false);
   };
 
   const runAction = async (actionKey: string, fn: () => Promise<void>) => {
@@ -224,7 +262,7 @@ export const AdminDashboardPage: React.FC = () => {
   const tabs: Array<{ id: AdminTab; label: string; icon: React.ReactNode }> = [
     { id: 'overview', label: 'Overview & Playbook', icon: <Activity className="h-4 w-4" /> },
     { id: 'b2b', label: 'Morning B2B Vada', icon: <Store className="h-4 w-4" /> },
-    { id: 'b2c', label: 'Evening B2C Donuts', icon: <Sparkles className="h-4 w-4" /> },
+    { id: 'b2c', label: 'Evening B2C & SKUs', icon: <Sparkles className="h-4 w-4" /> },
     { id: 'production', label: 'Shifts & Drum QA', icon: <ClipboardCheck className="h-4 w-4" /> },
     { id: 'inventory', label: 'Inventory', icon: <Boxes className="h-4 w-4" /> },
     { id: 'ledger', label: 'Ledger & UTRs', icon: <IndianRupee className="h-4 w-4" /> },
@@ -239,7 +277,6 @@ export const AdminDashboardPage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-      {/* Top Bar */}
       <div className="no-print flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#EADBC6] bg-white p-5 shadow-box">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -270,7 +307,6 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Responsive Tab Strip */}
       <div className="no-print mt-5 flex gap-2 overflow-x-auto pb-2">
         {tabs.map((t) => (
           <button
@@ -289,9 +325,7 @@ export const AdminDashboardPage: React.FC = () => {
         ))}
       </div>
 
-      {/* ====================================================================
-       * TAB 1: OVERVIEW & 10-DAY PRE-LAUNCH PLAYBOOK
-       * ==================================================================== */}
+      {/* TAB 1: OVERVIEW */}
       {tab === 'overview' && (
         <div className="mt-6 space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -382,15 +416,13 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       )}
 
-      {/* ====================================================================
-       * TAB 2: MORNING B2B MEDU VADA SHIFT
-       * ==================================================================== */}
+      {/* TAB 2: MORNING B2B */}
       {tab === 'b2b' && (
         <div className="mt-6 space-y-6">
           <Card className="print-full border-[#FDE68A] bg-[#FFFBEB]">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <Badge tone="amber">Tomorrow Prep Sheet ({tomorrowDate})</Badge>
+                <Badge tone="amber">Tomorrow Prep Sheet ({tomorrowDate} IST)</Badge>
                 <h2 className="mt-1 text-xl font-bold text-[#2D1614]">
                   Morning Batter &amp; OFS-01 Engineering Plan
                 </h2>
@@ -555,6 +587,24 @@ export const AdminDashboardPage: React.FC = () => {
                         <td className="py-2.5">
                           {ord.delivery_status !== 'DELIVERED' && (
                             <div className="flex flex-wrap gap-1.5">
+                              {ord.delivery_status !== 'DISPATCHED' && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() =>
+                                    runAction(`disp-${ord.b2b_order_id}`, async () => {
+                                      await api.updateB2BDelivery({
+                                        b2b_order_id: ord.b2b_order_id,
+                                        delivery_status: 'DISPATCHED',
+                                      });
+                                      showToast('Marked Dispatched!', 'info');
+                                      await loadOverview();
+                                    })
+                                  }
+                                >
+                                  Dispatched
+                                </Button>
+                              )}
                               <Button
                                 size="sm"
                                 variant="mint"
@@ -572,7 +622,7 @@ export const AdminDashboardPage: React.FC = () => {
                                   })
                                 }
                               >
-                                Delivered + COD Cash
+                                Delivered + COD
                               </Button>
                             </div>
                           )}
@@ -587,9 +637,7 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       )}
 
-      {/* ====================================================================
-       * TAB 3: EVENING B2C DONUTS & AGGREGATOR RECONCILIATION
-       * ==================================================================== */}
+      {/* TAB 3: EVENING B2C & SKU MANAGER */}
       {tab === 'b2c' && (
         <div className="mt-6 space-y-6">
           <div className="grid gap-6 lg:grid-cols-12">
@@ -634,7 +682,7 @@ export const AdminDashboardPage: React.FC = () => {
                       { value: 'DIRECT_WEB', label: 'Direct WhatsApp / Walk-in' },
                     ]}
                   />
-                  <InputField label="Order Date" type="date" value={aggDate} onChange={(e) => setAggDate(e.target.value)} />
+                  <InputField label="Order Date (IST)" type="date" value={aggDate} onChange={(e) => setAggDate(e.target.value)} />
                 </div>
                 <div className="grid gap-3 sm:grid-cols-3">
                   <InputField label="Gross INR" type="number" step="0.01" required value={aggGross} onChange={(e) => setAggGross(e.target.value)} />
@@ -743,12 +791,134 @@ export const AdminDashboardPage: React.FC = () => {
               )}
             </Card>
           </div>
+
+          {/* SKU Catalog & Pricing Manager (DEF-02) */}
+          {isSuperAdmin && (
+            <div className="grid gap-6 lg:grid-cols-12">
+              <Card className="lg:col-span-5">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-lg font-bold text-[#2D1614]">
+                    {skuId ? 'Edit SKU & Pricing' : 'Add New Product SKU'}
+                  </h3>
+                  {skuId && (
+                    <Button size="sm" variant="ghost" onClick={resetSkuForm}>
+                      + New SKU
+                    </Button>
+                  )}
+                </div>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    runAction('upsert-sku', async () => {
+                      await api.upsertProduct({
+                        product_id: skuId || undefined,
+                        sku: skuCode,
+                        name: skuName,
+                        channel: skuChannel,
+                        pack_size_pcs: Number(skuPackSize),
+                        base_price_inr: Number(skuPrice),
+                        cogs_estimate_inr: Number(skuCogs),
+                        packaging_cost_inr: Number(skuPkgCost),
+                        description: skuDesc,
+                        is_active: skuActive,
+                        is_featured: skuFeatured,
+                      });
+                      resetSkuForm();
+                      await refreshBootstrap();
+                      await loadOverview();
+                      showToast('Catalog SKU saved!', 'success');
+                    });
+                  }}
+                  className="mt-4 space-y-3"
+                >
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <InputField label="SKU Code" required value={skuCode} onChange={(e) => setSkuCode(e.target.value)} placeholder="IDL-B2C-12-SIG" />
+                    <SelectField
+                      label="Channel"
+                      value={skuChannel}
+                      onChange={(e) => setSkuChannel(e.target.value as 'B2C_DONUT' | 'B2B_VADA')}
+                      options={[
+                        { value: 'B2C_DONUT', label: 'B2C Mini Donuts' },
+                        { value: 'B2B_VADA', label: 'B2B Medu Vada' },
+                      ]}
+                    />
+                  </div>
+                  <InputField label="Display Name" required value={skuName} onChange={(e) => setSkuName(e.target.value)} />
+                  <div className="grid gap-3 sm:grid-cols-4">
+                    <InputField label="Pcs" type="number" min={1} required value={skuPackSize} onChange={(e) => setSkuPackSize(e.target.value)} />
+                    <InputField label="Price ₹" type="number" step="0.5" required value={skuPrice} onChange={(e) => setSkuPrice(e.target.value)} />
+                    <InputField label="Food COGS ₹" type="number" step="0.01" value={skuCogs} onChange={(e) => setSkuCogs(e.target.value)} />
+                    <InputField label="Pack ₹" type="number" step="0.01" value={skuPkgCost} onChange={(e) => setSkuPkgCost(e.target.value)} />
+                  </div>
+                  <TextareaField label="Description" rows={2} value={skuDesc} onChange={(e) => setSkuDesc(e.target.value)} />
+                  <div className="flex flex-wrap gap-4 text-xs font-semibold text-[#5C3A35]">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input type="checkbox" checked={skuActive} onChange={(e) => setSkuActive(e.target.checked)} />
+                      Active in Storefront
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input type="checkbox" checked={skuFeatured} onChange={(e) => setSkuFeatured(e.target.checked)} />
+                      Featured on Homepage
+                    </label>
+                  </div>
+                  <Button type="submit" variant="secondary" className="w-full" loading={busyAction === 'upsert-sku'}>
+                    {skuId ? 'Update SKU' : 'Create SKU'}
+                  </Button>
+                </form>
+              </Card>
+
+              <Card className="lg:col-span-7">
+                <h3 className="text-lg font-bold text-[#2D1614]">Storefront SKU Catalog ({data.products.length})</h3>
+                <div className="mt-4 overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-[#EADBC6] text-[#8C6660] uppercase">
+                        <th className="py-2 pr-3">SKU / Name</th>
+                        <th className="py-2 pr-3">Price</th>
+                        <th className="py-2 pr-3">Food + Pack COGS</th>
+                        <th className="py-2 pr-3">Active</th>
+                        <th className="py-2">Edit</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#F6EFE4]">
+                      {data.products.map((p) => {
+                        const active = p.is_active !== false && String(p.is_active).toUpperCase() !== 'FALSE';
+                        return (
+                          <tr key={p.product_id}>
+                            <td className="py-2.5 pr-3">
+                              <p className="font-bold text-[#2D1614]">{p.name}</p>
+                              <p className="text-[#8C6660]">{p.sku} • {p.pack_size_pcs} pcs</p>
+                            </td>
+                            <td className="num-tabular py-2.5 pr-3 font-bold">{formatInr(p.base_price_inr)}</td>
+                            <td className="num-tabular py-2.5 pr-3">
+                              {formatInr(Number(p.cogs_estimate_inr || 0) + Number(p.packaging_cost_inr || 0))}
+                            </td>
+                            <td className="py-2.5 pr-3">
+                              <Badge tone={active ? 'mint' : 'danger'}>{active ? 'ACTIVE' : 'HIDDEN'}</Badge>
+                            </td>
+                            <td className="py-2.5">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                leftIcon={<Pencil className="h-3 w-3" />}
+                                onClick={() => loadSkuForEdit(p)}
+                              >
+                                Edit
+                              </Button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+            </div>
+          )}
         </div>
       )}
 
-      {/* ====================================================================
-       * TAB 4: DUAL-SHIFT PRODUCTION & 90-MIN DRUM A/B SANITATION QA
-       * ==================================================================== */}
+      {/* TAB 4: PRODUCTION & QA */}
       {tab === 'production' && (
         <div className="mt-6 grid gap-6 lg:grid-cols-12">
           <Card className="lg:col-span-5">
@@ -779,7 +949,7 @@ export const AdminDashboardPage: React.FC = () => {
               className="mt-4 space-y-3"
             >
               <div className="grid gap-3 sm:grid-cols-2">
-                <InputField label="Date" type="date" value={batchDate} onChange={(e) => setBatchDate(e.target.value)} />
+                <InputField label="Date (IST)" type="date" value={batchDate} onChange={(e) => setBatchDate(e.target.value)} />
                 <SelectField
                   label="Shift / Gate"
                   value={batchShift}
@@ -860,9 +1030,7 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       )}
 
-      {/* ====================================================================
-       * TAB 5: INVENTORY & RAW MATERIALS
-       * ==================================================================== */}
+      {/* TAB 5: INVENTORY */}
       {tab === 'inventory' && (
         <div className="mt-6">
           <Card>
@@ -940,9 +1108,7 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       )}
 
-      {/* ====================================================================
-       * TAB 6: FINANCIAL LEDGER & UPI UTR VERIFICATION
-       * ==================================================================== */}
+      {/* TAB 6: LEDGER */}
       {tab === 'ledger' && (
         <div className="mt-6 grid gap-6 lg:grid-cols-12">
           {isSuperAdmin && (
@@ -1090,9 +1256,7 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       )}
 
-      {/* ====================================================================
-       * TAB 7: SUPPORT TICKETS & REFERRAL TRACKING
-       * ==================================================================== */}
+      {/* TAB 7: GROWTH & SUPPORT */}
       {tab === 'growth' && (
         <div className="mt-6 grid gap-6 lg:grid-cols-12">
           <Card className="lg:col-span-7">
@@ -1211,13 +1375,10 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       )}
 
-      {/* ====================================================================
-       * TAB 8: GEMINI AI, AUTOMATION TRIGGERS, SETTINGS & AUDIT LOGS
-       * ==================================================================== */}
+      {/* TAB 8: AUTOMATION, AI & SETTINGS */}
       {tab === 'automation' && (
         <div className="mt-6 space-y-6">
           <div className="grid gap-6 lg:grid-cols-2">
-            {/* Gemini AI Assistant */}
             <Card>
               <div className="flex items-center gap-2">
                 <Bot className="h-5 w-5 text-[#FF2E7E]" />
@@ -1285,7 +1446,6 @@ export const AdminDashboardPage: React.FC = () => {
               </div>
             </Card>
 
-            {/* Triggers, Backups & Quota */}
             <Card>
               <div className="flex items-center gap-2">
                 <Layers className="h-5 w-5 text-[#0284C7]" />
@@ -1347,7 +1507,6 @@ export const AdminDashboardPage: React.FC = () => {
             </Card>
           </div>
 
-          {/* Configurable Settings */}
           {isSuperAdmin && (
             <Card>
               <h3 className="text-lg font-bold text-[#2D1614]">System &amp; Storefront Settings</h3>
@@ -1404,7 +1563,6 @@ export const AdminDashboardPage: React.FC = () => {
             </Card>
           )}
 
-          {/* Security Audit Logs */}
           {isSuperAdmin && (
             <Card>
               <div className="flex items-center gap-2">

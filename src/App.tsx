@@ -1,0 +1,163 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { useAuth } from './context/AuthContext';
+import { RoutePath } from './types';
+import { Layout } from './components/layout/Layout';
+import { Button, Card, SkeletonBlock } from './components/ui/CommonUI';
+import { HomePage } from './pages/public/HomePage';
+import { MenuAndCatalogPage } from './pages/public/MenuAndCatalogPage';
+import { B2BVendorPartnerPage } from './pages/public/B2BVendorPartnerPage';
+import {
+  AboutPage,
+  ContactPage,
+  FaqsPage,
+  HowItWorksPage,
+  PrivacyPolicyPage,
+  TermsPage,
+} from './pages/public/InfoAndLegalPages';
+import { AdminLoginPage, LoginPage, RegisterPage } from './pages/public/AuthPages';
+import { VendorPortalPage } from './pages/portal/VendorPortalPage';
+import { CustomerPortalPage } from './pages/portal/CustomerPortalPage';
+import { AdminDashboardPage } from './pages/portal/AdminDashboardPage';
+
+const VALID_PATHS: RoutePath[] = [
+  '/',
+  '/menu',
+  '/b2b-supply',
+  '/how-it-works',
+  '/about',
+  '/contact',
+  '/faqs',
+  '/privacy-policy',
+  '/terms',
+  '/login',
+  '/register',
+  '/admin-login',
+  '/vendor/dashboard',
+  '/customer/dashboard',
+  '/admin',
+];
+
+function parseHashRoute(): RoutePath {
+  const raw = window.location.hash.replace(/^#/, '') || '/';
+  const clean = raw.split('?')[0] as RoutePath;
+  return VALID_PATHS.includes(clean) ? clean : '/';
+}
+
+export const App: React.FC = () => {
+  const { user, bootLoading } = useAuth();
+  const [currentPath, setCurrentPath] = useState<RoutePath>(() => parseHashRoute());
+
+  useEffect(() => {
+    const onHashChange = () => {
+      setCurrentPath(parseHashRoute());
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const navigate = useCallback((path: RoutePath) => {
+    const nextHash = `#${path}`;
+    if (window.location.hash !== nextHash) {
+      window.location.hash = nextHash;
+    }
+    setCurrentPath(path);
+  }, []);
+
+  const renderPage = () => {
+    if (bootLoading) {
+      return (
+        <div className="mx-auto max-w-7xl space-y-6 px-4 py-12 sm:px-6 lg:px-8">
+          <SkeletonBlock className="h-64 w-full" />
+          <div className="grid gap-6 md:grid-cols-3">
+            <SkeletonBlock className="h-44" />
+            <SkeletonBlock className="h-44" />
+            <SkeletonBlock className="h-44" />
+          </div>
+        </div>
+      );
+    }
+
+    // Protected Role Portals
+    if (currentPath === '/admin') {
+      if (!user) return <AdminLoginPage onNavigate={navigate} />;
+      if (user.role !== 'ADMIN' && user.role !== 'STAFF') {
+        return (
+          <div className="mx-auto max-w-lg px-4 py-16">
+            <Card className="text-center space-y-4">
+              <h1 className="text-xl font-bold text-[#2D1614]">Restricted Area</h1>
+              <p className="text-sm text-[#5C3A35]">
+                The Kitchen Command Centre is restricted to authorized Admin and Shift Staff accounts.
+              </p>
+              <Button onClick={() => navigate('/')}>Return Home</Button>
+            </Card>
+          </div>
+        );
+      }
+      return <AdminDashboardPage />;
+    }
+
+    if (currentPath === '/vendor/dashboard') {
+      if (!user) return <LoginPage onNavigate={navigate} />;
+      if (user.role !== 'VENDOR' && user.role !== 'ADMIN') {
+        return (
+          <div className="mx-auto max-w-lg px-4 py-16">
+            <Card className="text-center space-y-4">
+              <h1 className="text-xl font-bold text-[#2D1614]">B2B Vendor Portal</h1>
+              <p className="text-sm text-[#5C3A35]">
+                This dashboard is for registered Morning Medu Vada B2B partners.
+              </p>
+              <Button onClick={() => navigate('/b2b-supply')}>Apply as B2B Vendor</Button>
+            </Card>
+          </div>
+        );
+      }
+      return <VendorPortalPage />;
+    }
+
+    if (currentPath === '/customer/dashboard') {
+      if (!user) return <LoginPage onNavigate={navigate} />;
+      if (user.role !== 'CUSTOMER' && user.role !== 'ADMIN') {
+        return <VendorPortalPage />;
+      }
+      return <CustomerPortalPage onNavigate={navigate} />;
+    }
+
+    // Public & Auth Routes
+    switch (currentPath) {
+      case '/':
+        return <HomePage onNavigate={navigate} />;
+      case '/menu':
+        return <MenuAndCatalogPage onNavigate={navigate} />;
+      case '/b2b-supply':
+        return <B2BVendorPartnerPage onNavigate={navigate} />;
+      case '/how-it-works':
+        return <HowItWorksPage onNavigate={navigate} />;
+      case '/about':
+        return <AboutPage onNavigate={navigate} />;
+      case '/contact':
+        return <ContactPage />;
+      case '/faqs':
+        return <FaqsPage />;
+      case '/privacy-policy':
+        return <PrivacyPolicyPage />;
+      case '/terms':
+        return <TermsPage />;
+      case '/login':
+        return <LoginPage onNavigate={navigate} />;
+      case '/register':
+        return <RegisterPage onNavigate={navigate} />;
+      case '/admin-login':
+        return <AdminLoginPage onNavigate={navigate} />;
+      default:
+        return <HomePage onNavigate={navigate} />;
+    }
+  };
+
+  return (
+    <Layout currentPath={currentPath} onNavigate={navigate}>
+      {renderPage()}
+    </Layout>
+  );
+};
+
+export default App;

@@ -1,0 +1,510 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Check,
+  ExternalLink,
+  Gift,
+  MessageCircle,
+  Minus,
+  Plus,
+  Share2,
+  ShoppingBag,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
+import {
+  buildUpiIntentUri,
+  buildWhatsAppUrl,
+  formatInr,
+  roundCurrency,
+} from '../../config/appConfig';
+import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
+import { api } from '../../services/api';
+import { Product, RoutePath } from '../../types';
+import { ProductBoxArtwork } from '../../components/illustrations/BrandVisuals';
+import {
+  Badge,
+  Button,
+  Card,
+  InputField,
+  Modal,
+  SelectField,
+  TextareaField,
+} from '../../components/ui/CommonUI';
+
+const GLAZE_THEMES = [
+  'Assorted Signature (Morde Dark, Strawberry, Caramel, Sky)',
+  'Birthday Sprinkle Party (Pink, Sky Turquoise & Yellow)',
+  'Festive Mint & Berry Gift Edition',
+  'All Dark & Milk Chocolate Crunch',
+];
+
+interface CartLine {
+  product: Product;
+  qty: number;
+  glaze_theme: string;
+}
+
+export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => void }> = ({
+  onNavigate,
+}) => {
+  const { products, settings, user, backendConfigured } = useAuth();
+  const { showToast } = useToast();
+
+  const [filter, setFilter] = useState<'ALL' | 'B2C_DONUT' | 'B2B_VADA'>('B2C_DONUT');
+  const [selectedGlazeByProd, setSelectedGlazeByProd] = useState<Record<string, string>>({});
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [giftNote, setGiftNote] = useState('');
+  const [orderDate, setOrderDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [deliverySlot, setDeliverySlot] = useState('4:00 PM - 6:00 PM IST');
+  const [fulfillmentType, setFulfillmentType] = useState<'PICKUP_GARIA' | 'LOCAL_DELIVERY'>('PICKUP_GARIA');
+  const [submitting, setSubmitting] = useState(false);
+  const [placedOrderId, setPlacedOrderId] = useState<string | null>(null);
+  const [placedOrderTotal, setPlacedOrderTotal] = useState<number>(0);
+
+  const visibleProducts = useMemo(() => {
+    if (filter === 'ALL') return products;
+    return products.filter((p) => p.channel === filter);
+  }, [products, filter]);
+
+  const cartTotal = useMemo(
+    () => cart.reduce((sum, line) => sum + roundCurrency(line.product.base_price_inr * line.qty), 0),
+    [cart]
+  );
+
+  const addToCart = (product: Product) => {
+    if (product.channel !== 'B2C_DONUT') {
+      onNavigate('/b2b-supply');
+      return;
+    }
+    const glaze = selectedGlazeByProd[product.product_id] || GLAZE_THEMES[0];
+    setCart((prev) => {
+      const idx = prev.findIndex(
+        (l) => l.product.product_id === product.product_id && l.glaze_theme === glaze
+      );
+      if (idx >= 0) {
+        return prev.map((l, i) => (i === idx ? { ...l, qty: Math.min(50, l.qty + 1) } : l));
+      }
+      return [...prev, { product, qty: 1, glaze_theme: glaze }];
+    });
+    showToast(`Added ${product.name} to your box order.`, 'success');
+  };
+
+  const updateCartQty = (index: number, delta: number) => {
+    setCart((prev) =>
+      prev
+        .map((line, idx) => (idx === index ? { ...line, qty: line.qty + delta } : line))
+        .filter((line) => line.qty > 0)
+    );
+  };
+
+  const handleShareProduct = async (product: Product) => {
+    const shareText = `Check out ${product.name} (${formatInr(product.base_price_inr, false)}) from Invisible Donut Lab, Garia, Kolkata!`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: product.name, text: shareText, url: window.location.href });
+        return;
+      } catch {
+        // User cancelled share or unsupported
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(`${shareText} ${window.location.href}`);
+      showToast('Product link copied to clipboard for sharing!', 'info');
+    } catch {
+      window.open(buildWhatsAppUrl(settings.whatsapp_number, shareText), '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  const buildCartWhatsAppHref = () => {
+    const lines = cart.map(
+      (c) => `• ${c.qty}x ${c.product.name} [${c.glaze_theme}] = ${formatInr(c.product.base_price_inr * c.qty, false)}`
+    );
+    const msg =
+      `Hi Invisible Donut Lab! I'd like to pre-order directly (0% app markup):\n` +
+      lines.join('\n') +
+      `\nDate: ${orderDate} | Slot: ${deliverySlot} (${fulfillmentType})` +
+      (giftNote ? `\nGift Box Note: "${giftNote}"` : '') +
+      `\nTotal: ${formatInr(cartTotal)}`;
+    return buildWhatsAppUrl(settings.whatsapp_number, msg);
+  };
+
+  const handlePlaceDirectOrder = async () => {
+    if (cart.length === 0) return;
+    if (!backendConfigured) {
+      showToast('Backend URL is not configured yet. Use WhatsApp Direct Order or configure VITE_GAS_WEBAPP_URL.', 'warning');
+      return;
+    }
+    if (!user) {
+      showToast('Please sign in or register a customer account to track your direct pre-order.', 'info');
+      onNavigate('/login');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await api.placeDirectB2COrder({
+        order_date: orderDate,
+        delivery_slot: deliverySlot,
+        fulfillment_type: fulfillmentType,
+        gift_note: giftNote,
+        items: cart.map((c) => ({
+          product_id: c.product.product_id,
+          qty: c.qty,
+          glaze_theme: c.glaze_theme,
+        })),
+      });
+      setPlacedOrderId(res.order.b2c_order_id);
+      setPlacedOrderTotal(res.order.gross_amount_inr);
+      setCart([]);
+      setGiftNote('');
+      showToast('Direct pre-order placed successfully!', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to place order.', 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const upiLink = placedOrderId
+    ? buildUpiIntentUri(
+        settings.upi_vpa,
+        settings.business_name,
+        placedOrderTotal,
+        `IDL-${placedOrderId.slice(0, 8)}`
+      )
+    : '';
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      {/* Header Banner */}
+      <div className="rounded-3xl border border-[#FFC9E1] bg-gradient-to-r from-[#FFF8C9] via-[#FFE4F0]/60 to-[#ECFDF5] p-6 sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <Badge tone="berry">
+              <Sparkles className="h-3.5 w-3.5" /> 2:00 PM – 8:00 PM Fresh Glaze Shift
+            </Badge>
+            <h1 className="mt-2 text-3xl font-bold text-[#2D1614] sm:text-4xl">
+              Mini Donut Gift Boxes &amp; Assortments
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm text-[#5C3A35]">
+              100% eggless mini donuts glazed fresh in Boalia, Garia. Customize your glaze theme, add a birthday or celebration gift message, and pre-order direct with <strong>0% aggregator commission</strong>.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {settings.zomato_url && (
+              <a
+                href={settings.zomato_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#EADBC6] bg-white px-4 py-2 text-xs font-bold text-[#2D1614] hover:bg-[#F6EFE4]"
+              >
+                Order on Zomato <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            )}
+            {settings.swiggy_url && (
+              <a
+                href={settings.swiggy_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#EADBC6] bg-white px-4 py-2 text-xs font-bold text-[#2D1614] hover:bg-[#F6EFE4]"
+              >
+                Order on Swiggy <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            )}
+          </div>
+        </div>
+
+        {/* Channel Filter Pills */}
+        <div className="mt-6 flex flex-wrap gap-2">
+          {[
+            { key: 'B2C_DONUT' as const, label: 'Mini Donut Boxes (B2C)' },
+            { key: 'B2B_VADA' as const, label: 'Morning Medu Vada (B2B)' },
+            { key: 'ALL' as const, label: 'All Offerings' },
+          ].map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setFilter(tab.key)}
+              className={`rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
+                filter === tab.key
+                  ? 'bg-[#FF2E7E] text-white shadow-sm'
+                  : 'bg-white text-[#5C3A35] border border-[#EADBC6] hover:bg-[#F6EFE4]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-8 grid gap-8 lg:grid-cols-12">
+        {/* Product Grid */}
+        <div className="grid gap-6 sm:grid-cols-2 lg:col-span-8">
+          {visibleProducts.map((prod) => {
+            const isB2C = prod.channel === 'B2C_DONUT';
+            const selectedTheme = selectedGlazeByProd[prod.product_id] || GLAZE_THEMES[0];
+            return (
+              <Card key={prod.product_id} className="flex flex-col justify-between">
+                <div>
+                  <ProductBoxArtwork imageKey={prod.image_key} name={prod.name} />
+                  <div className="mt-4 flex items-center justify-between gap-2">
+                    <Badge tone={isB2C ? 'berry' : 'amber'}>
+                      {prod.pack_size_pcs} Pcs • {prod.category}
+                    </Badge>
+                    <button
+                      type="button"
+                      onClick={() => handleShareProduct(prod)}
+                      aria-label={`Share ${prod.name}`}
+                      className="rounded-lg p-1.5 text-[#5C3A35] hover:bg-[#F6EFE4] cursor-pointer"
+                    >
+                      <Share2 className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div className="mt-2 flex items-baseline justify-between gap-2">
+                    <h2 className="text-lg font-bold text-[#2D1614]">{prod.name}</h2>
+                    <span className="num-tabular text-xl font-extrabold text-[#FF2E7E]">
+                      {formatInr(prod.base_price_inr, false)}
+                    </span>
+                  </div>
+
+                  <p className="mt-1.5 text-sm text-[#5C3A35]">{prod.description}</p>
+
+                  {isB2C && (
+                    <div className="mt-4">
+                      <SelectField
+                        label="Glaze & Topping Theme"
+                        value={selectedTheme}
+                        onChange={(e) =>
+                          setSelectedGlazeByProd((prev) => ({
+                            ...prev,
+                            [prod.product_id]: e.target.value,
+                          }))
+                        }
+                        options={GLAZE_THEMES.map((g) => ({ value: g, label: g }))}
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-5 pt-4 border-t border-[#F6EFE4]">
+                  <Button
+                    className="w-full"
+                    variant={isB2C ? 'primary' : 'amber'}
+                    leftIcon={isB2C ? <Plus className="h-4 w-4" /> : undefined}
+                    onClick={() => addToCart(prod)}
+                  >
+                    {isB2C ? 'Add Box to Pre-Order' : 'Go to B2B Vendor Partner Page'}
+                  </Button>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+
+        {/* Sticky Direct Pre-Order & Gift Box Builder */}
+        <div className="lg:col-span-4">
+          <Card className="sticky top-24 border-2 border-[#FFC9E1] bg-[#FFFDF9]">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FFE4F0] text-[#FF2E7E]">
+                  <ShoppingBag className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-[#2D1614]">Direct Celebration Box</h2>
+                  <p className="text-[11px] font-semibold text-[#059669]">0% Platform Commission</p>
+                </div>
+              </div>
+              <Badge tone="mint">{cart.reduce((s, c) => s + c.qty, 0)} box(es)</Badge>
+            </div>
+
+            {cart.length === 0 ? (
+              <div className="mt-6 rounded-2xl border border-dashed border-[#D8C09E] bg-white p-6 text-center">
+                <Gift className="mx-auto h-8 w-8 text-[#FF2E7E]" />
+                <p className="mt-2 text-sm font-semibold text-[#2D1614]">Your gift box cart is empty</p>
+                <p className="mt-1 text-xs text-[#5C3A35]">
+                  Add a 6-pc, 12-pc Signature, or 24-pc Celebration box to customize your gift note and pickup/delivery slot.
+                </p>
+              </div>
+            ) : (
+              <div className="mt-5 space-y-4">
+                <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
+                  {cart.map((line, idx) => (
+                    <div
+                      key={`${line.product.product_id}-${line.glaze_theme}`}
+                      className="rounded-xl border border-[#EADBC6] bg-white p-3"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-bold text-[#2D1614]">{line.product.name}</p>
+                          <p className="text-[11px] text-[#8C6660]">{line.glaze_theme}</p>
+                        </div>
+                        <button
+                          type="button"
+                          aria-label="Remove item"
+                          onClick={() => updateCartQty(idx, -line.qty)}
+                          className="text-[#8C6660] hover:text-[#DC2626] cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <div className="mt-2 flex items-center justify-between">
+                        <div className="inline-flex items-center gap-2 rounded-lg border border-[#EADBC6] px-2 py-0.5">
+                          <button
+                            type="button"
+                            onClick={() => updateCartQty(idx, -1)}
+                            aria-label="Decrease quantity"
+                            className="p-0.5 cursor-pointer"
+                          >
+                            <Minus className="h-3 w-3" />
+                          </button>
+                          <span className="num-tabular text-xs font-bold">{line.qty}</span>
+                          <button
+                            type="button"
+                            onClick={() => updateCartQty(idx, 1)}
+                            aria-label="Increase quantity"
+                            className="p-0.5 cursor-pointer"
+                          >
+                            <Plus className="h-3 w-3" />
+                          </button>
+                        </div>
+                        <span className="num-tabular text-xs font-extrabold text-[#2D1614]">
+                          {formatInr(line.product.base_price_inr * line.qty)}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <TextareaField
+                  label="Custom Box-Lid / Gift Card Message (Optional)"
+                  rows={2}
+                  maxLength={120}
+                  value={giftNote}
+                  onChange={(e) => setGiftNote(e.target.value)}
+                  placeholder='e.g. "Happy Birthday!", "Someone is thinking about you!"'
+                />
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <InputField
+                    label="Order Date"
+                    type="date"
+                    value={orderDate}
+                    min={new Date().toISOString().slice(0, 10)}
+                    onChange={(e) => setOrderDate(e.target.value)}
+                  />
+                  <SelectField
+                    label="Afternoon Slot"
+                    value={deliverySlot}
+                    onChange={(e) => setDeliverySlot(e.target.value)}
+                    options={[
+                      { value: '2:00 PM - 4:00 PM IST', label: '2:00 PM – 4:00 PM' },
+                      { value: '4:00 PM - 6:00 PM IST', label: '4:00 PM – 6:00 PM' },
+                      { value: '6:00 PM - 8:00 PM IST', label: '6:00 PM – 8:00 PM' },
+                    ]}
+                  />
+                </div>
+
+                <SelectField
+                  label="Fulfillment Mode"
+                  value={fulfillmentType}
+                  onChange={(e) =>
+                    setFulfillmentType(e.target.value as 'PICKUP_GARIA' | 'LOCAL_DELIVERY')
+                  }
+                  options={[
+                    { value: 'PICKUP_GARIA', label: 'Pickup — Boalia, Garia Kitchen (Free)' },
+                    { value: 'LOCAL_DELIVERY', label: 'Hyperlocal Garia Rider Dispatch' },
+                  ]}
+                />
+
+                <div className="flex items-center justify-between border-t border-[#EADBC6] pt-3">
+                  <span className="text-sm font-bold text-[#5C3A35]">Total Payable</span>
+                  <span className="num-tabular text-xl font-extrabold text-[#FF2E7E]">
+                    {formatInr(cartTotal)}
+                  </span>
+                </div>
+
+                <Button
+                  className="w-full"
+                  size="lg"
+                  loading={submitting}
+                  onClick={handlePlaceDirectOrder}
+                >
+                  {user ? 'Place Direct Pre-Order' : 'Sign In & Place Direct Order'}
+                </Button>
+
+                <a
+                  href={buildCartWhatsAppHref()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-2.5 text-xs font-bold text-[#065F46] hover:bg-[#D1FAE5] transition"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  Send This Exact Box via WhatsApp
+                </a>
+              </div>
+            )}
+          </Card>
+        </div>
+      </div>
+
+      {/* Direct Pre-Order Confirmation & Zero-Fee UPI Modal */}
+      <Modal
+        open={Boolean(placedOrderId)}
+        onClose={() => setPlacedOrderId(null)}
+        title="Pre-Order Received — Complete Zero-Fee UPI"
+      >
+        <div className="space-y-4">
+          <div className="flex items-center gap-3 rounded-2xl bg-[#ECFDF5] p-4 border border-[#A7F3D0]">
+            <Check className="h-6 w-6 text-[#059669]" />
+            <div>
+              <p className="text-sm font-bold text-[#065F46]">
+                Order #{placedOrderId?.slice(0, 8).toUpperCase()} Registered
+              </p>
+              <p className="num-tabular text-xs text-[#065F46]">
+                Amount: {formatInr(placedOrderTotal)} (0% aggregator fee)
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[#EADBC6] bg-[#FFFDF9] p-4 text-sm text-[#5C3A35]">
+            <p className="font-bold text-[#2D1614]">How to Pay via UPI:</p>
+            <p className="mt-1">
+              Pay <strong>{formatInr(placedOrderTotal)}</strong> to UPI ID:{' '}
+              <code className="rounded bg-[#FFE4F0] px-2 py-0.5 font-bold text-[#BE1255]">
+                {settings.upi_vpa || 'Ask kitchen on WhatsApp'}
+              </code>
+            </p>
+            {upiLink && (
+              <a
+                href={upiLink}
+                className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[#059669] px-4 py-2 text-xs font-bold text-white hover:bg-[#047857]"
+              >
+                Open UPI App Now
+              </a>
+            )}
+            <p className="mt-3 text-xs">
+              After paying, open <strong>My Orders</strong> to submit your 12-digit UPI UTR reference for verification.
+            </p>
+          </div>
+
+          <div className="flex justify-end gap-3">
+            <Button variant="outline" onClick={() => setPlacedOrderId(null)}>
+              Continue Browsing
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setPlacedOrderId(null);
+                onNavigate('/customer/dashboard');
+              }}
+            >
+              Go to My Orders
+            </Button>
+          </div>
+        </div>
+      </Modal>
+    </div>
+  );
+};

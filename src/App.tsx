@@ -43,6 +43,56 @@ function parseHashRoute(): RoutePath {
   return VALID_PATHS.includes(clean) ? clean : '/';
 }
 
+interface ErrorBoundaryState {
+  hasError: boolean;
+  errorMessage: string;
+}
+
+class RouteErrorBoundary extends React.Component<
+  { children: React.ReactNode; onReset: () => void },
+  ErrorBoundaryState
+> {
+  constructor(props: { children: React.ReactNode; onReset: () => void }) {
+    super(props);
+    this.state = { hasError: false, errorMessage: '' };
+  }
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return {
+      hasError: true,
+      errorMessage: error?.message || 'Unexpected display error.',
+    };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="mx-auto max-w-lg px-4 py-16">
+          <Card className="space-y-4 text-center">
+            <h1 className="text-xl font-bold text-[#2D1614]">Something went wrong</h1>
+            <p className="text-sm text-[#5C3A35]">{this.state.errorMessage}</p>
+            <div className="flex justify-center gap-3">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  this.setState({ hasError: false, errorMessage: '' });
+                  this.props.onReset();
+                }}
+              >
+                Return Home
+              </Button>
+              <Button variant="primary" onClick={() => window.location.reload()}>
+                Reload App
+              </Button>
+            </div>
+          </Card>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export const App: React.FC = () => {
   const { user, bootLoading } = useAuth();
   const [currentPath, setCurrentPath] = useState<RoutePath>(() => parseHashRoute());
@@ -98,7 +148,20 @@ export const App: React.FC = () => {
 
     if (currentPath === '/vendor/dashboard') {
       if (!user) return <LoginPage onNavigate={navigate} />;
-      if (user.role !== 'VENDOR' && user.role !== 'ADMIN') {
+      if (user.role === 'ADMIN' || user.role === 'STAFF') {
+        return (
+          <div className="mx-auto max-w-lg px-4 py-16">
+            <Card className="text-center space-y-4">
+              <h1 className="text-xl font-bold text-[#2D1614]">Signed in as {user.role}</h1>
+              <p className="text-sm text-[#5C3A35]">
+                Manage all B2B vendors, morning prep sheets, and deliveries from the Admin Command Centre.
+              </p>
+              <Button onClick={() => navigate('/admin')}>Open Admin Command Centre</Button>
+            </Card>
+          </div>
+        );
+      }
+      if (user.role !== 'VENDOR') {
         return (
           <div className="mx-auto max-w-lg px-4 py-16">
             <Card className="text-center space-y-4">
@@ -116,7 +179,20 @@ export const App: React.FC = () => {
 
     if (currentPath === '/customer/dashboard') {
       if (!user) return <LoginPage onNavigate={navigate} />;
-      if (user.role !== 'CUSTOMER' && user.role !== 'ADMIN') {
+      if (user.role === 'ADMIN' || user.role === 'STAFF') {
+        return (
+          <div className="mx-auto max-w-lg px-4 py-16">
+            <Card className="text-center space-y-4">
+              <h1 className="text-xl font-bold text-[#2D1614]">Signed in as {user.role}</h1>
+              <p className="text-sm text-[#5C3A35]">
+                Manage all B2C direct pre-orders and UPI verifications inside the Admin Command Centre.
+              </p>
+              <Button onClick={() => navigate('/admin')}>Open Admin Command Centre</Button>
+            </Card>
+          </div>
+        );
+      }
+      if (user.role === 'VENDOR') {
         return <VendorPortalPage />;
       }
       return <CustomerPortalPage onNavigate={navigate} />;
@@ -155,7 +231,7 @@ export const App: React.FC = () => {
 
   return (
     <Layout currentPath={currentPath} onNavigate={navigate}>
-      {renderPage()}
+      <RouteErrorBoundary onReset={() => navigate('/')}>{renderPage()}</RouteErrorBoundary>
     </Layout>
   );
 };

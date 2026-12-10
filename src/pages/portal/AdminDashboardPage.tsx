@@ -7,25 +7,32 @@ import {
   CheckCircle2,
   ClipboardCheck,
   DatabaseBackup,
+  Gift,
   IndianRupee,
   Layers,
+  MessageCircle,
   Pencil,
   Printer,
   RefreshCw,
   Settings,
+  Share2,
   Shield,
   Sparkles,
   Store,
   Ticket,
+  Truck,
+  TrendingUp,
   Utensils,
 } from 'lucide-react';
 import {
   BRAND_CONFIG,
+  buildWhatsAppUrl,
   calculateB2CChannelEconomics,
   calculateBatterRequirements,
   formatInr,
   getIstDateString,
   PRELAUNCH_STAGE_LABELS,
+  roundCurrency,
 } from '../../config/appConfig';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -85,11 +92,11 @@ export const AdminDashboardPage: React.FC = () => {
   const [skuCode, setSkuCode] = useState('');
   const [skuName, setSkuName] = useState('');
   const [skuChannel, setSkuChannel] = useState<'B2C_DONUT' | 'B2B_VADA'>('B2C_DONUT');
-  const [skuPackSize, setSkuPackSize] = useState('12');
-  const [skuPrice, setSkuPrice] = useState('189');
-  const [skuCogs, setSkuCogs] = useState('47.16');
-  const [skuPkgCost, setSkuPkgCost] = useState('21');
-  const [skuImageKey, setSkuImageKey] = useState('box_12_signature');
+  const [skuPackSize, setSkuPackSize] = useState('6');
+  const [skuPrice, setSkuPrice] = useState('119');
+  const [skuCogs, setSkuCogs] = useState('23.58');
+  const [skuPkgCost, setSkuPkgCost] = useState('14');
+  const [skuImageKey, setSkuImageKey] = useState('box_6_classic');
   const [skuDesc, setSkuDesc] = useState('');
   const [skuActive, setSkuActive] = useState(true);
   const [skuFeatured, setSkuFeatured] = useState(true);
@@ -167,7 +174,7 @@ export const AdminDashboardPage: React.FC = () => {
         Number(aggDiscount || 0),
         Number(aggCommPct || 0),
         Number(aggGst || 0),
-        BRAND_CONFIG.auditedUnitEconomics.miniDonutUnitCogsInr * 12 + Number(aggPkg || 0)
+        BRAND_CONFIG.auditedUnitEconomics.miniDonutUnitCogsInr * 6 + Number(aggPkg || 0)
       ),
     [aggGross, aggDiscount, aggCommPct, aggGst, aggPkg]
   );
@@ -200,7 +207,7 @@ export const AdminDashboardPage: React.FC = () => {
     setSkuPrice(String(p.base_price_inr));
     setSkuCogs(String(p.cogs_estimate_inr ?? 0));
     setSkuPkgCost(String(p.packaging_cost_inr ?? 0));
-    setSkuImageKey(p.image_key || 'box_12_signature');
+    setSkuImageKey(p.image_key || 'box_6_classic');
     setSkuDesc(p.description || '');
     setSkuActive(p.is_active !== false && String(p.is_active).toUpperCase() !== 'FALSE');
     setSkuFeatured(Boolean(p.is_featured === true || String(p.is_featured).toUpperCase() === 'TRUE'));
@@ -211,15 +218,39 @@ export const AdminDashboardPage: React.FC = () => {
     setSkuCode('');
     setSkuName('');
     setSkuChannel('B2C_DONUT');
-    setSkuPackSize('12');
-    setSkuPrice('189');
-    setSkuCogs('47.16');
-    setSkuPkgCost('21');
-    setSkuImageKey('box_12_signature');
+    setSkuPackSize('6');
+    setSkuPrice('119');
+    setSkuCogs('23.58');
+    setSkuPkgCost('14');
+    setSkuImageKey('box_6_classic');
     setSkuDesc('');
     setSkuActive(true);
     setSkuFeatured(false);
   };
+
+  // 60-Day Viral Growth & AOV Metrics
+  const growthMetrics = useMemo(() => {
+    if (!data) return { directAov: 0, directCount: 0, freeDeliveryRatePct: 0, repeatRatePct: 0 };
+    const direct = data.b2cOrders.filter((o) => o.source_channel === 'DIRECT_WEB' && o.order_status !== 'CANCELLED');
+    const directCount = direct.length;
+    const directGrossTotal = direct.reduce((s, o) => s + Number(o.gross_amount_inr || 0), 0);
+    const directAov = directCount > 0 ? roundCurrency(directGrossTotal / directCount) : 0;
+
+    const threshold = Number(settingsForm.free_delivery_threshold_inr || 350);
+    const freeCount = direct.filter((o) => Number(o.gross_amount_inr || 0) >= threshold).length;
+    const freeDeliveryRatePct = directCount > 0 ? roundCurrency((freeCount / directCount) * 100) : 0;
+
+    const phoneCounts: Record<string, number> = {};
+    direct.forEach((o) => {
+      const p = String(o.customer_phone || '').trim();
+      if (p) phoneCounts[p] = (phoneCounts[p] || 0) + 1;
+    });
+    const uniquePhones = Object.keys(phoneCounts);
+    const repeatPhones = uniquePhones.filter((p) => (phoneCounts[p] || 0) > 1);
+    const repeatRatePct = uniquePhones.length > 0 ? roundCurrency((repeatPhones.length / uniquePhones.length) * 100) : 0;
+
+    return { directAov, directCount, freeDeliveryRatePct, repeatRatePct };
+  }, [data, settingsForm.free_delivery_threshold_inr]);
 
   const runAction = async (actionKey: string, fn: () => Promise<void>) => {
     setBusyAction(actionKey);
@@ -269,7 +300,7 @@ export const AdminDashboardPage: React.FC = () => {
     { id: 'production', label: 'Shifts & Drum QA', icon: <ClipboardCheck className="h-4 w-4" /> },
     { id: 'inventory', label: 'Inventory', icon: <Boxes className="h-4 w-4" /> },
     { id: 'ledger', label: 'Ledger & UTRs', icon: <IndianRupee className="h-4 w-4" /> },
-    { id: 'growth', label: 'Tickets & Referrals', icon: <Ticket className="h-4 w-4" /> },
+    { id: 'growth', label: 'Viral Growth & CRM', icon: <TrendingUp className="h-4 w-4" /> },
     { id: 'automation', label: 'AI, Triggers & Settings', icon: <Settings className="h-4 w-4" /> },
   ];
 
@@ -704,7 +735,7 @@ export const AdminDashboardPage: React.FC = () => {
                     <strong className="num-tabular">{formatInr(aggPreview.netCashRealized)}</strong>
                   </div>
                   <div className="flex justify-between mt-1">
-                    <span>Est. Net Contribution (after 12-pc COGS):</span>
+                    <span>Est. Net Contribution (after 6-pc COGS):</span>
                     <strong className="num-tabular text-[#059669]">
                       {formatInr(aggPreview.netContribution)} ({aggPreview.marginPct}%)
                     </strong>
@@ -836,7 +867,7 @@ export const AdminDashboardPage: React.FC = () => {
                   className="mt-4 space-y-3"
                 >
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <InputField label="SKU Code" required value={skuCode} onChange={(e) => setSkuCode(e.target.value)} placeholder="IDL-B2C-12-LOV" />
+                    <InputField label="SKU Code" required value={skuCode} onChange={(e) => setSkuCode(e.target.value)} placeholder="IDL-CHC-BEL-06" />
                     <SelectField
                       label="Channel"
                       value={skuChannel}
@@ -858,8 +889,8 @@ export const AdminDashboardPage: React.FC = () => {
                     label="Product Photo URL / Repo Path / SVG Preset"
                     value={skuImageKey}
                     onChange={(e) => setSkuImageKey(e.target.value)}
-                    placeholder="./images/lover-12.jpg or Drive link or box_12_signature"
-                    helperText="Put photos in public/images/ (e.g. ./images/lover-12.jpg) or paste a public Google Drive file link."
+                    placeholder="./images/chc-belgian.jpg or Drive link or box_6_classic"
+                    helperText="Put photos in public/images/ (e.g. ./images/chc-belgian.jpg) or paste a public Google Drive file link."
                   />
                   <TextareaField label="Description" rows={2} value={skuDesc} onChange={(e) => setSkuDesc(e.target.value)} />
                   <div className="flex flex-wrap gap-4 text-xs font-semibold text-[#5C3A35]">
@@ -1267,10 +1298,119 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 7: GROWTH & SUPPORT */}
+      {/* TAB 7: VIRAL GROWTH & CRM */}
       {tab === 'growth' && (
-        <div className="mt-6 grid gap-6 lg:grid-cols-12">
-          <Card className="lg:col-span-7">
+        <div className="mt-6 space-y-6">
+          {/* 60–90 Day Measurable Growth Experiments Dashboard */}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard
+              label="Direct AOV (60-Day Target)"
+              value={formatInr(growthMetrics.directAov, false)}
+              sublabel={`${growthMetrics.directCount} direct orders logged`}
+              accent="berry"
+              icon={<TrendingUp className="h-5 w-5" />}
+            />
+            <StatCard
+              label="Free-Delivery Pool Rate"
+              value={`${growthMetrics.freeDeliveryRatePct}%`}
+              sublabel={`Orders >= ${formatInr(Number(settingsForm.free_delivery_threshold_inr || 350), false)}`}
+              accent="mint"
+              icon={<Truck className="h-5 w-5" />}
+            />
+            <StatCard
+              label="Repeat Buyer Rate"
+              value={`${growthMetrics.repeatRatePct}%`}
+              sublabel="Customers with >1 order"
+              accent="sprinkle"
+              icon={<Sparkles className="h-5 w-5" />}
+            />
+            <StatCard
+              label="Tracked Referrals"
+              value={data.referrals.length}
+              sublabel={`${data.referrals.filter((r) => r.status === 'REWARDED').length} rewarded`}
+              accent="amber"
+              icon={<Gift className="h-5 w-5" />}
+            />
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-12">
+            {/* WhatsApp Status Broadcast / GBP Review Loop Builder */}
+            <Card className="lg:col-span-5 border-2 border-[#A7F3D0] bg-[#ECFDF5]/40">
+              <div className="flex items-center gap-2">
+                <Share2 className="h-5 w-5 text-[#059669]" />
+                <h3 className="text-lg font-bold text-[#2D1614]">Viral Broadcast &amp; Review Loop</h3>
+              </div>
+              <p className="mt-1 text-xs text-[#065F46]">
+                One-tap post draft for your 310+ GBP views &amp; Garia WhatsApp groups (promotes 0% app markup and group-buy free delivery).
+              </p>
+              <div className="mt-4 rounded-xl border border-[#A7F3D0] bg-white p-3 text-xs leading-relaxed text-[#2D1614] space-y-2">
+                <p>
+                  🍩 <strong>Fresh Eggless Mini Donut 6-Packs in Garia!</strong>
+                </p>
+                <p>
+                  Skip Swiggy/Zomato commission — order direct from our kitchen at {formatInr(99, false)} / {formatInr(119, false)} per pack!
+                  Pool {formatInr(Number(settingsForm.free_delivery_threshold_inr || 350), false)}+ with friends or coworkers for <strong>FREE Hyperlocal Garia delivery</strong>.
+                </p>
+                <p className="text-[11px] font-semibold text-[#059669]">
+                  Pre-order for 4–8 PM batch: {window.location.origin + window.location.pathname}#/menu
+                </p>
+              </div>
+              <a
+                href={buildWhatsAppUrl(
+                  '',
+                  `🍩 Fresh Eggless Mini Donut 6-Packs in Garia!\nSkip food-app markup & pool ₹${settingsForm.free_delivery_threshold_inr || 350}+ for FREE delivery:\n${window.location.origin + window.location.pathname}#/menu`
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#059669] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#047857] shadow-xs"
+              >
+                <MessageCircle className="h-4 w-4" /> Share Broadcast on WhatsApp Status
+              </a>
+            </Card>
+
+            {/* Referrals Table */}
+            <Card className="lg:col-span-7">
+              <h3 className="text-lg font-bold text-[#2D1614]">Referral Attribution Trail</h3>
+              {data.referrals.length === 0 ? (
+                <p className="mt-4 text-sm text-[#5C3A35]">No referrals tracked yet.</p>
+              ) : (
+                <div className="mt-4 space-y-3">
+                  {data.referrals.map((r) => (
+                    <div key={r.referral_id} className="rounded-xl border border-[#EADBC6] p-3 text-xs space-y-2">
+                      <div className="flex items-center justify-between">
+                        <Badge tone={r.channel === 'B2B' ? 'amber' : 'berry'}>{r.channel}</Badge>
+                        <StatusBadge status={r.status} />
+                      </div>
+                      <p className="text-[#5C3A35]">{r.reward_note}</p>
+                      {isSuperAdmin && r.status !== 'REWARDED' && (
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            variant="mint"
+                            onClick={() =>
+                              runAction(`ref-${r.referral_id}`, async () => {
+                                await api.updateReferral({
+                                  referral_id: r.referral_id,
+                                  status: 'REWARDED',
+                                  reward_note: 'Approved by Admin',
+                                });
+                                await loadOverview();
+                              })
+                            }
+                          >
+                            Mark Rewarded
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          </div>
+
+          {/* Support Tickets */}
+          <Card>
             <h2 className="text-lg font-bold text-[#2D1614]">Customer &amp; Vendor Support Tickets</h2>
             {data.tickets.length === 0 ? (
               <div className="mt-4">
@@ -1344,45 +1484,6 @@ export const AdminDashboardPage: React.FC = () => {
               </div>
             )}
           </Card>
-
-          <Card className="lg:col-span-5">
-            <h3 className="text-lg font-bold text-[#2D1614]">Referral Loop Tracker</h3>
-            {data.referrals.length === 0 ? (
-              <p className="mt-4 text-sm text-[#5C3A35]">No referrals tracked yet.</p>
-            ) : (
-              <div className="mt-4 space-y-3">
-                {data.referrals.map((r) => (
-                  <div key={r.referral_id} className="rounded-xl border border-[#EADBC6] p-3 text-xs space-y-2">
-                    <div className="flex items-center justify-between">
-                      <Badge tone={r.channel === 'B2B' ? 'amber' : 'berry'}>{r.channel}</Badge>
-                      <StatusBadge status={r.status} />
-                    </div>
-                    <p className="text-[#5C3A35]">{r.reward_note}</p>
-                    {isSuperAdmin && r.status !== 'REWARDED' && (
-                      <div className="flex gap-2">
-                        <Button
-                          size="sm"
-                          variant="mint"
-                          onClick={() =>
-                            runAction(`ref-${r.referral_id}`, async () => {
-                              await api.updateReferral({
-                                referral_id: r.referral_id,
-                                status: 'REWARDED',
-                                reward_note: 'Approved by Admin',
-                              });
-                              await loadOverview();
-                            })
-                          }
-                        >
-                          Mark Rewarded
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
         </div>
       )}
 
@@ -1437,8 +1538,8 @@ export const AdminDashboardPage: React.FC = () => {
                     onClick={() =>
                       runAction('ai-copy', async () => {
                         const res = await api.runAutomationOrAi<AiInsightResponse>('AI_MARKETING_COPY', {
-                          sku_name: '12-Piece Donut Lover Box',
-                          price_inr: 189,
+                          sku_name: 'Belgian Chocolate (6 Pcs)',
+                          price_inr: 119,
                           occasion: copyOccasion,
                         });
                         setAiCopy(res);
@@ -1518,9 +1619,10 @@ export const AdminDashboardPage: React.FC = () => {
             </Card>
           </div>
 
+          {/* Configurable Settings with Delivery Fee & Threshold */}
           {isSuperAdmin && (
             <Card>
-              <h3 className="text-lg font-bold text-[#2D1614]">System &amp; Storefront Settings</h3>
+              <h3 className="text-lg font-bold text-[#2D1614]">System, Delivery &amp; Storefront Settings</h3>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -1541,6 +1643,28 @@ export const AdminDashboardPage: React.FC = () => {
                   label="WhatsApp Number (91...)"
                   value={settingsForm.whatsapp_number || ''}
                   onChange={(e) => setSettingsForm((p) => ({ ...p, whatsapp_number: e.target.value }))}
+                />
+                <InputField
+                  label="Hyperlocal Garia Delivery Fee (INR)"
+                  type="number"
+                  step="5"
+                  value={settingsForm.local_delivery_fee_inr || '35'}
+                  onChange={(e) => setSettingsForm((p) => ({ ...p, local_delivery_fee_inr: e.target.value }))}
+                  helperText="Default ₹35 rider fee per local delivery drop."
+                />
+                <InputField
+                  label="Free Delivery Subtotal Threshold (INR)"
+                  type="number"
+                  step="10"
+                  value={settingsForm.free_delivery_threshold_inr || '350'}
+                  onChange={(e) => setSettingsForm((p) => ({ ...p, free_delivery_threshold_inr: e.target.value }))}
+                  helperText="Default ₹350 (~3–4 packs) to trigger free delivery & group pooling."
+                />
+                <InputField
+                  label="Viral Group-Buy Banner Message"
+                  value={settingsForm.viral_offer_text || ''}
+                  onChange={(e) => setSettingsForm((p) => ({ ...p, viral_offer_text: e.target.value }))}
+                  placeholder="Pool ₹350+ with friends for FREE delivery!"
                 />
                 <InputField
                   label="B2B Default Price (INR)"

@@ -1,0 +1,134 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fredoka", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Brand & B2C Dunkin-Inspired Donut Glaze Palette */
+  --color-berry-50: #ffe4f0;
+  --color-berry-100: #ffc9e1;
+  --color-berry-500: #ff2e7e;
+  --color-berry-600: #e01b68;
+  --color-berry-700: #be1255;
+
+  /* Celebration Gift-Box & Frosting Accents */
+  --color-butter-50: #fffdf0;
+  --color-butter-100: #fff8c9;
+  --color-butter-300: #fde047;
+
+  --color-mint-50: #ecfdf5;
+  --color-mint-200: #a7f3d0;
+  --color-mint-400: #34d399;
+  --color-mint-600: #059669;
+
+  --color-sprinkle-50: #f0f9ff;
+  --color-sprinkle-400: #38bdf8;
+  --color-sprinkle-600: #0284c7;
+
+  /* Morning B2B Medu Vada & Operational Warmth */
+  --color-vada-50: #fffbeb;
+  --color-vada-100: #fef3c7;
+  --color-vada-500: #f59e0b;
+  --color-vada-600: #d97706;
+
+  /* Cocoa Espresso Ink & Kraft Packaging Neutrals */
+  --color-cream-50: #fffdf9;
+  --color-kraft-100: #f6efe4;
+  --color-kraft-200: #eadbc6;
+  --color-kraft-300: #d8c09e;
+  --color-cocoa-400: #8c6660;
+  --color-cocoa-600: #5c3a35;
+  --color-cocoa-900: #2d1614;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--color-cocoa-900);
+    background-color: var(--color-cream-50);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+
+  /* Accessible visible keyboard focus indicators */
+  :focus-visible {
+    outline: 3px solid #ff2e7e;
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+}
+
+/* Deterministic tabular numbers for prices, COGS, and financial tables */
+.num-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle bakery-box card elevation */
+.shadow-box {
+  box-shadow:
+    0 1px 2px rgba(45, 22, 20, 0.05),
+    0 8px 24px -6px rgba(45, 22, 20, 0.08);
+}
+
+.shadow-berry {
+  box-shadow: 0 10px 24px -8px rgba(255, 46, 126, 0.42);
+}
+
+/* Joyful gentle float animation for hero donut illustration */
+@keyframes gentle-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.animate-gentle-float {
+  animation: gentle-float 5s ease-in-out infinite;
+}
+
+/* Respect accessibility reduced-motion preference */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-gentle-float,
+  .animate-pulse,
+  .animate-spin {
+    animation: none !important;
+  }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Print optimization for Morning B2B Batch Prep Sheet & Vendor Ledger */
+@media print {
+  header, footer, aside, nav, .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .print-full {
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: 1px solid #d4d4d4 !important;
+  }
+}

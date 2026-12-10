@@ -11,10 +11,13 @@ import {
   ShoppingBag,
   Sparkles,
   Trash2,
+  Truck,
 } from 'lucide-react';
 import {
   buildUpiIntentUri,
+  buildViralInviteUrl,
   buildWhatsAppUrl,
+  calculateDirectDeliveryFee,
   formatInr,
   getIstDateString,
   roundCurrency,
@@ -78,10 +81,28 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
     });
   }, [products, filter]);
 
-  const cartTotal = useMemo(
+  const cartSubtotal = useMemo(
     () => cart.reduce((sum, line) => sum + roundCurrency(line.product.base_price_inr * line.qty), 0),
     [cart]
   );
+
+  const deliveryCalc = useMemo(
+    () =>
+      calculateDirectDeliveryFee(
+        cartSubtotal,
+        fulfillmentType,
+        settings.local_delivery_fee_inr,
+        settings.free_delivery_threshold_inr
+      ),
+    [cartSubtotal, fulfillmentType, settings.local_delivery_fee_inr, settings.free_delivery_threshold_inr]
+  );
+
+  const cartTotal = roundCurrency(cartSubtotal + deliveryCalc.deliveryFeeInr);
+
+  const freeDeliveryProgressPct = useMemo(() => {
+    if (deliveryCalc.isFreeDelivery) return 100;
+    return Math.min(100, Math.round((cartSubtotal / deliveryCalc.freeThresholdInr) * 100));
+  }, [cartSubtotal, deliveryCalc]);
 
   const adjustCardQty = (productId: string, delta: number) => {
     setQtyByProd((prev) => {
@@ -118,33 +139,41 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
   };
 
   const handleShareProduct = async (product: Product) => {
-    const shareText = `Check out ${product.name} (${formatInr(product.base_price_inr, false)}) from Invisible Donut Lab, Garia, Kolkata!`;
+    const inviteUrl = user?.referral_code
+      ? buildViralInviteUrl(user.referral_code, '/menu')
+      : window.location.href;
+    const shareText = `Check out ${product.name} (${formatInr(product.base_price_inr, false)}) from Invisible Donut Lab in Garia! Order direct at 0% markup:`;
+
     if (navigator.share) {
       try {
-        await navigator.share({ title: product.name, text: shareText, url: window.location.href });
+        await navigator.share({ title: product.name, text: shareText, url: inviteUrl });
         return;
       } catch {
-        // User cancelled share or unsupported
+        // Cancelled
       }
     }
     try {
-      await navigator.clipboard.writeText(`${shareText} ${window.location.href}`);
-      showToast('Product link copied to clipboard for sharing!', 'info');
+      await navigator.clipboard.writeText(`${shareText} ${inviteUrl}`);
+      showToast('Product invite link copied to clipboard!', 'info');
     } catch {
-      window.open(buildWhatsAppUrl(settings.whatsapp_number, shareText), '_blank', 'noopener,noreferrer');
+      window.open(buildWhatsAppUrl(settings.whatsapp_number, `${shareText} ${inviteUrl}`), '_blank', 'noopener,noreferrer');
     }
   };
 
   const buildCartWhatsAppHref = () => {
     const lines = cart.map(
-      (c) => `• ${c.qty}× ${c.product.name} = ${formatInr(c.product.base_price_inr * c.qty, false)}`
+      (c) => `• ${c.qty}x ${c.product.name} = ${formatInr(c.product.base_price_inr * c.qty, false)}`
     );
     const msg =
       `Hi Invisible Donut Lab! I'd like to pre-order directly (0% app markup):\n` +
       lines.join('\n') +
-      `\nDate: ${orderDate} | Slot: ${deliverySlot} (${fulfillmentType})` +
-      (giftNote ? `\nGift Box Note: "${giftNote}"` : '') +
-      `\nTotal: ${formatInr(cartTotal)}`;
+      `\nSubtotal: ${formatInr(cartSubtotal)}` +
+      (fulfillmentType === 'LOCAL_DELIVERY'
+        ? `\nDelivery Fee (Garia): ${deliveryCalc.deliveryFeeInr === 0 ? 'FREE' : formatInr(deliveryCalc.deliveryFeeInr)}`
+        : '\nFulfillment: Pickup at Boalia Kitchen (Free)') +
+      `\nFinal Total: ${formatInr(cartTotal)}` +
+      `\nDate: ${orderDate} | Slot: ${deliverySlot}` +
+      (giftNote ? `\nGift Box Note: "${giftNote}"` : '');
     return buildWhatsAppUrl(settings.whatsapp_number, msg);
   };
 
@@ -194,6 +223,16 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
       )
     : '';
 
+  const postOrderViralWhatsApp = useMemo(() => {
+    if (!placedOrderId) return '';
+    const ref = user?.referral_code || '';
+    const inviteUrl = ref ? buildViralInviteUrl(ref, '/menu') : window.location.href;
+    const msg =
+      `🍩 Just ordered warm fresh mini donuts from Invisible Donut Lab in Garia! ` +
+      `Order directly to skip food app markup (or pool ₹${deliveryCalc.freeThresholdInr}+ with friends for FREE delivery): ${inviteUrl}`;
+    return buildWhatsAppUrl('', msg);
+  }, [placedOrderId, user?.referral_code, deliveryCalc.freeThresholdInr]);
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       {/* Header Banner */}
@@ -207,7 +246,7 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
               Fresh Mini Donut 6-Piece Packs
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-[#5C3A35]">
-              Every flavour is packed fresh in our signature <strong>6-piece box</strong> across 3 categories—need 12 or 24 pieces for a party? Simply stack 2 or 4 boxes with <strong>0% aggregator commission</strong>.
+              Every flavour is packed fresh in our signature <strong>6-piece box</strong> across 3 categories. Pool <strong>{formatInr(deliveryCalc.freeThresholdInr, false)}+</strong> with friends or coworkers for <strong>FREE Garia delivery</strong> (0% app markup).
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {CATEGORY_HIGHLIGHTS.map((cat) => (
@@ -383,7 +422,7 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
           )}
         </div>
 
-        {/* Sticky Direct Pre-Order & Gift Box Builder */}
+        {/* Sticky Direct Pre-Order & Group-Buy Upsell Builder */}
         <div className="lg:col-span-4">
           <Card className="sticky top-24 border-2 border-[#FFC9E1] bg-[#FFFDF9]">
             <div className="flex items-center justify-between">
@@ -401,6 +440,32 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
                 {cart.reduce((s, c) => s + c.qty * c.product.pack_size_pcs, 0)} pcs
               </Badge>
             </div>
+
+            {/* Viral Group-Buy Free-Delivery Progress Bar */}
+            {fulfillmentType === 'LOCAL_DELIVERY' && cartSubtotal > 0 && (
+              <div className="mt-4 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-3 text-xs">
+                <div className="flex items-center justify-between font-bold">
+                  <span className="flex items-center gap-1 text-[#065F46]">
+                    <Truck className="h-3.5 w-3.5" />
+                    {deliveryCalc.isFreeDelivery
+                      ? 'FREE Hyperlocal Garia Delivery Unlocked! 🎉'
+                      : `Add ${formatInr(deliveryCalc.freeThresholdDeficit)} for FREE Delivery`}
+                  </span>
+                  <span className="num-tabular text-[#065F46]">{freeDeliveryProgressPct}%</span>
+                </div>
+                <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white border border-[#A7F3D0]">
+                  <div
+                    style={{ width: `${freeDeliveryProgressPct}%` }}
+                    className="h-full bg-[#059669] transition-all"
+                  />
+                </div>
+                {!deliveryCalc.isFreeDelivery && (
+                  <p className="mt-1 text-[11px] text-[#065F46]">
+                    Tip: Pool 3–4 packs with neighbours or coworkers to reach {formatInr(deliveryCalc.freeThresholdInr, false)}!
+                  </p>
+                )}
+              </div>
+            )}
 
             {cart.length === 0 ? (
               <div className="mt-6 rounded-2xl border border-dashed border-[#D8C09E] bg-white p-6 text-center">
@@ -497,15 +562,35 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
                   }
                   options={[
                     { value: 'PICKUP_GARIA', label: 'Pickup — Boalia, Garia Kitchen (Free)' },
-                    { value: 'LOCAL_DELIVERY', label: 'Hyperlocal Garia Rider Dispatch' },
+                    {
+                      value: 'LOCAL_DELIVERY',
+                      label: `Local Delivery — ${formatInr(settings.local_delivery_fee_inr)} (FREE over ${formatInr(settings.free_delivery_threshold_inr)})`,
+                    },
                   ]}
                 />
 
-                <div className="flex items-center justify-between border-t border-[#EADBC6] pt-3">
-                  <span className="text-sm font-bold text-[#5C3A35]">Total Payable</span>
-                  <span className="num-tabular text-xl font-extrabold text-[#FF2E7E]">
-                    {formatInr(cartTotal)}
-                  </span>
+                {/* Subtotal, Delivery Fee & Final Total */}
+                <div className="space-y-1.5 border-t border-[#EADBC6] pt-3 text-xs">
+                  <div className="flex items-center justify-between text-[#5C3A35]">
+                    <span>Items Subtotal</span>
+                    <span className="num-tabular font-bold">{formatInr(cartSubtotal)}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-[#5C3A35]">
+                    <span>Delivery Fee ({fulfillmentType === 'LOCAL_DELIVERY' ? 'Garia Rider' : 'Pickup'})</span>
+                    <span className="num-tabular font-bold">
+                      {fulfillmentType === 'PICKUP_GARIA' || deliveryCalc.deliveryFeeInr === 0 ? (
+                        <span className="text-[#059669]">FREE</span>
+                      ) : (
+                        formatInr(deliveryCalc.deliveryFeeInr)
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between border-t border-dashed border-[#EADBC6] pt-2 text-sm font-bold text-[#2D1614]">
+                    <span>Total Payable</span>
+                    <span className="num-tabular text-xl font-extrabold text-[#FF2E7E]">
+                      {formatInr(cartTotal)}
+                    </span>
+                  </div>
                 </div>
 
                 <Button
@@ -588,7 +673,7 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
         )}
       </Modal>
 
-      {/* Direct Pre-Order Confirmation & Zero-Fee UPI Modal */}
+      {/* Direct Pre-Order Confirmation, Zero-Fee UPI & 1-Tap Viral WhatsApp Share Modal */}
       <Modal
         open={Boolean(placedOrderId)}
         onClose={() => setPlacedOrderId(null)}
@@ -602,7 +687,7 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
                 Order #{placedOrderId?.slice(0, 8).toUpperCase()} Registered
               </p>
               <p className="num-tabular text-xs text-[#065F46]">
-                Amount: {formatInr(placedOrderTotal)} (0% aggregator fee)
+                Amount Payable: {formatInr(placedOrderTotal)} (0% aggregator fee)
               </p>
             </div>
           </div>
@@ -628,7 +713,30 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
             </p>
           </div>
 
-          <div className="flex justify-end gap-3">
+          {/* 1-Tap Viral WhatsApp Post-Order Share */}
+          {postOrderViralWhatsApp && (
+            <div className="rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5] p-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-[#065F46]">
+                  Share with Friends &amp; WhatsApp Groups 🎉
+                </span>
+                <Badge tone="mint">Earn Referrals</Badge>
+              </div>
+              <p className="text-xs text-[#065F46]">
+                Tell your Kolkata friends about fresh mini donuts! Your referral link is attached automatically.
+              </p>
+              <a
+                href={postOrderViralWhatsApp}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#059669] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#047857] transition shadow-xs"
+              >
+                <MessageCircle className="h-4 w-4" /> Share on WhatsApp Now
+              </a>
+            </div>
+          )}
+
+          <div className="flex justify-end gap-3 pt-2">
             <Button variant="outline" onClick={() => setPlacedOrderId(null)}>
               Continue Browsing
             </Button>

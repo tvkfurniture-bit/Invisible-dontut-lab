@@ -34,19 +34,26 @@ import {
   TextareaField,
 } from '../../components/ui/CommonUI';
 
-const GLAZE_THEMES = [
-  'Assorted Signature (Morde Dark, Strawberry, Caramel, Sky)',
-  'Birthday Sprinkle Party (Pink, Sky Turquoise & Yellow)',
-  'Festive Mint & Berry Gift Edition',
-  'All Dark & Milk Chocolate Crunch',
+const ASSORTMENT_PRESETS = [
+  'All 6 Core Flavours (Lab Mix)',
+  'Chocolate Lovers Trio (Choco Bliss, White Choco, Choco Crunch)',
+  'Classic & Fruity Mix (Sugar Dust, Cinnamon Crunch, Strawberry Pop)',
 ];
 
-const GLAZE_SWATCHES = [
-  { label: 'Strawberry Pink', color: '#FF2E7E' },
-  { label: 'Sky Sprinkle', color: '#38BDF8' },
-  { label: 'Mint Pistachio', color: '#34D399' },
-  { label: 'Morde Dark Choco', color: '#4A2511' },
-  { label: 'Buttercream Yellow', color: '#FBBF24' },
+const CORE_FLAVOUR_SWATCHES = [
+  { label: 'Classic Sugar Dust', color: '#FDE68A' },
+  { label: 'Cinnamon Crunch', color: '#D97706' },
+  { label: 'Choco Bliss', color: '#4A2511' },
+  { label: 'White Choco Dream', color: '#FEF3C7' },
+  { label: 'Choco Crunch', color: '#78350F' },
+  { label: 'Strawberry Pop', color: '#FF2E7E' },
+];
+
+const SIMPLE_ADDONS = [
+  'Chocolate drizzle',
+  'White chocolate drizzle',
+  'Sprinkles',
+  'Cinnamon sugar',
 ];
 
 interface CartLine {
@@ -64,6 +71,7 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
   const istToday = useMemo(() => getIstDateString(0), []);
   const [filter, setFilter] = useState<'ALL' | 'B2C_DONUT' | 'B2B_VADA'>('B2C_DONUT');
   const [selectedGlazeByProd, setSelectedGlazeByProd] = useState<Record<string, string>>({});
+  const [addonsByProd, setAddonsByProd] = useState<Record<string, string[]>>({});
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [giftNote, setGiftNote] = useState('');
@@ -84,20 +92,36 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
     [cart]
   );
 
+  const toggleAddon = (productId: string, addon: string) => {
+    setAddonsByProd((prev) => {
+      const current = prev[productId] || [];
+      const next = current.includes(addon)
+        ? current.filter((a) => a !== addon)
+        : [...current, addon];
+      return { ...prev, [productId]: next };
+    });
+  };
+
   const addToCart = (product: Product) => {
     if (product.channel !== 'B2C_DONUT') {
       onNavigate('/b2b-supply');
       return;
     }
-    const glaze = selectedGlazeByProd[product.product_id] || GLAZE_THEMES[0];
+    const basePreset = selectedGlazeByProd[product.product_id] || ASSORTMENT_PRESETS[0];
+    const selectedAddons = addonsByProd[product.product_id] || [];
+    const glazeSummary =
+      selectedAddons.length > 0
+        ? `${basePreset} + Add-ons: ${selectedAddons.join(', ')}`
+        : basePreset;
+
     setCart((prev) => {
       const idx = prev.findIndex(
-        (l) => l.product.product_id === product.product_id && l.glaze_theme === glaze
+        (l) => l.product.product_id === product.product_id && l.glaze_theme === glazeSummary
       );
       if (idx >= 0) {
         return prev.map((l, i) => (i === idx ? { ...l, qty: Math.min(50, l.qty + 1) } : l));
       }
-      return [...prev, { product, qty: 1, glaze_theme: glaze }];
+      return [...prev, { product, qty: 1, glaze_theme: glazeSummary }];
     });
     showToast(`Added ${product.name} to your box order.`, 'success');
   };
@@ -197,19 +221,19 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
               <Sparkles className="h-3.5 w-3.5" /> 2:00 PM – 8:00 PM IST Fresh Glaze Shift
             </Badge>
             <h1 className="mt-2 text-3xl font-bold text-[#2D1614] sm:text-4xl">
-              Mini Donut Gift Boxes &amp; Assortments
+              Mini Donut Gift Boxes &amp; Launch Assortment
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-[#5C3A35]">
-              100% eggless mini donuts glazed fresh in Boalia, Garia. Customize your glaze theme, add a birthday or celebration gift message, and pre-order direct with <strong>0% aggregator commission</strong>.
+              Choose from <strong>3 box sizes</strong> (6, 12, 24 pcs) and <strong>2 signature combos</strong> across our <strong>6 core eggless flavours</strong>. Add your favourite toppings and pre-order direct with <strong>0% aggregator commission</strong>.
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              {GLAZE_SWATCHES.map((sw) => (
+              {CORE_FLAVOUR_SWATCHES.map((sw) => (
                 <span
                   key={sw.label}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-[#2D1614] border border-[#EADBC6]"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-[#2D1614] border border-[#EADBC6]"
                 >
                   <span
-                    className="h-2.5 w-2.5 rounded-full border border-black/10"
+                    className="h-2.5 w-2.5 rounded-full border border-black/15"
                     style={{ backgroundColor: sw.color }}
                   />
                   {sw.label}
@@ -269,7 +293,9 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
         <div className="grid gap-6 sm:grid-cols-2 lg:col-span-8">
           {visibleProducts.map((prod) => {
             const isB2C = prod.channel === 'B2C_DONUT';
-            const selectedTheme = selectedGlazeByProd[prod.product_id] || GLAZE_THEMES[0];
+            const selectedTheme = selectedGlazeByProd[prod.product_id] || ASSORTMENT_PRESETS[0];
+            const activeAddons = addonsByProd[prod.product_id] || [];
+
             return (
               <Card key={prod.product_id} className="flex flex-col justify-between transition hover:-translate-y-0.5">
                 <div>
@@ -308,9 +334,9 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
                   <p className="mt-1.5 text-sm leading-relaxed text-[#5C3A35]">{prod.description}</p>
 
                   {isB2C && (
-                    <div className="mt-4">
+                    <div className="mt-4 space-y-3">
                       <SelectField
-                        label="Glaze & Topping Theme"
+                        label="Flavour Assortment"
                         value={selectedTheme}
                         onChange={(e) =>
                           setSelectedGlazeByProd((prev) => ({
@@ -318,8 +344,37 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
                             [prod.product_id]: e.target.value,
                           }))
                         }
-                        options={GLAZE_THEMES.map((g) => ({ value: g, label: g }))}
+                        options={ASSORTMENT_PRESETS.map((g) => ({ value: g, label: g }))}
                       />
+
+                      <div>
+                        <p className="text-[11px] font-bold uppercase tracking-wide text-[#5C3A35]">
+                          Simple Add-Ons (Optional)
+                        </p>
+                        <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                          {SIMPLE_ADDONS.map((addon) => {
+                            const checked = activeAddons.includes(addon);
+                            return (
+                              <label
+                                key={addon}
+                                className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-semibold cursor-pointer transition ${
+                                  checked
+                                    ? 'border-[#FF2E7E] bg-[#FFE4F0]/60 text-[#BE1255]'
+                                    : 'border-[#EADBC6] bg-[#FFFDF9] text-[#5C3A35]'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => toggleAddon(prod.product_id, addon)}
+                                  className="accent-[#FF2E7E]"
+                                />
+                                <span>{addon}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -363,7 +418,7 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
                 <Gift className="mx-auto h-8 w-8 text-[#FF2E7E]" />
                 <p className="mt-2 text-sm font-semibold text-[#2D1614]">Your gift box cart is empty</p>
                 <p className="mt-1 text-xs text-[#5C3A35]">
-                  Add a 6-pc, 12-pc Signature, or 24-pc Celebration box to customize your gift note and pickup/delivery slot.
+                  Pick a 6, 12, or 24-pc box or signature combo, select your add-ons, and customize your gift message.
                 </p>
               </div>
             ) : (
@@ -518,7 +573,7 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
               <p className="pt-2">
                 {detailProduct.channel === 'B2B_VADA'
                   ? '• Portion: 20g raw batter | Fried at 175°C in Dedicated Drum A | 06:15–07:15 AM Thermal Drop.'
-                  : '• 100% Eggless • Fried at 180°C in Sweet Drum B • Packed on greaseproof liner with tamper seal in Room 2.'}
+                  : '• 100% Eggless • Fried at 180°C in Sweet Drum B • Optional add-ons: Chocolate drizzle, White chocolate drizzle, Sprinkles, Cinnamon sugar.'}
               </p>
             </div>
             <div className="flex justify-end gap-2">

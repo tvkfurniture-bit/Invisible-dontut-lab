@@ -9,7 +9,12 @@ import {
   ShoppingBag,
   Ticket,
 } from 'lucide-react';
-import { buildUpiIntentUri, buildWhatsAppUrl, formatInr } from '../../config/appConfig';
+import {
+  buildUpiIntentUri,
+  buildViralInviteUrl,
+  buildWhatsAppUrl,
+  formatInr,
+} from '../../config/appConfig';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { api } from '../../services/api';
@@ -94,13 +99,17 @@ export const CustomerPortalPage: React.FC<{ onNavigate: (path: RoutePath) => voi
     }
   };
 
+  const inviteLink = user?.referral_code
+    ? buildViralInviteUrl(user.referral_code, '/menu')
+    : window.location.href;
+
   const copyReferral = async () => {
     if (!user?.referral_code) return;
     try {
-      await navigator.clipboard.writeText(user.referral_code);
-      showToast('Referral code copied!', 'info');
+      await navigator.clipboard.writeText(inviteLink);
+      showToast('Personal invitation link copied to clipboard!', 'info');
     } catch {
-      showToast(`Referral code: ${user.referral_code}`, 'info');
+      showToast(`Your invite link: ${inviteLink}`, 'info');
     }
   };
 
@@ -131,7 +140,8 @@ export const CustomerPortalPage: React.FC<{ onNavigate: (path: RoutePath) => voi
   const { orders, referrals, tickets } = data;
   const shareWhatsApp = buildWhatsAppUrl(
     '',
-    `Order fresh eggless Mini Donut Gift Boxes from Invisible Donut Lab in Garia! Use my referral code ${user?.referral_code} when registering.`
+    `🍩 Order warm eggless Mini Donuts from Invisible Donut Lab in Garia! ` +
+      `Order directly (0% app markup) or pool ₹${settings.free_delivery_threshold_inr}+ with friends for FREE delivery: ${inviteLink}`
   );
 
   return (
@@ -144,7 +154,7 @@ export const CustomerPortalPage: React.FC<{ onNavigate: (path: RoutePath) => voi
             Hello, {user?.full_name}!
           </h1>
           <p className="text-xs text-[#5C3A35]">
-            Track your direct 0%-commission mini donut boxes, submit UPI references, and share referral invites.
+            Track your direct 0%-commission mini donut boxes, submit UPI references, and share group-buy invite links.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -167,7 +177,7 @@ export const CustomerPortalPage: React.FC<{ onNavigate: (path: RoutePath) => voi
           icon={<ShoppingBag className="h-5 w-5" />}
         />
         <StatCard
-          label="Referrals Tracked"
+          label="Friends Referred"
           value={referrals.length}
           sublabel={`Code: ${user?.referral_code}`}
           accent="mint"
@@ -190,16 +200,21 @@ export const CustomerPortalPage: React.FC<{ onNavigate: (path: RoutePath) => voi
             <EmptyState
               icon={<ShoppingBag className="h-6 w-6" />}
               title="No Direct Box Pre-Orders Yet"
-              description="Customize a 6, 12, or 24-piece celebration mini donut box directly from our Garia kitchen."
+              description="Order fresh 6-piece mini donut packs directly from our Garia kitchen at 0% delivery-app markup."
               action={
                 <Button variant="primary" onClick={() => onNavigate('/menu')}>
-                  Build Your First Box
+                  Browse Menu &amp; Order
                 </Button>
               }
             />
           ) : (
             orders.map((ord) => {
-              let parsedItems: { items?: Array<{ name: string; qty: number; glaze_theme?: string }>; gift_note?: string } = {};
+              let parsedItems: {
+                items?: Array<{ name: string; qty: number; glaze_theme?: string }>;
+                gift_note?: string;
+                subtotal_inr?: number;
+                delivery_fee_inr?: number;
+              } = {};
               try {
                 parsedItems = JSON.parse(ord.items_json || '{}');
               } catch {
@@ -240,6 +255,16 @@ export const CustomerPortalPage: React.FC<{ onNavigate: (path: RoutePath) => voi
                           {it.glaze_theme ? <span className="text-[#8C6660]">({it.glaze_theme})</span> : null}
                         </li>
                       ))}
+                      {parsedItems.delivery_fee_inr !== undefined && (
+                        <li className="pt-1 font-semibold text-[#8C6660]">
+                          🛵 Delivery Fee:{' '}
+                          {parsedItems.delivery_fee_inr === 0 ? (
+                            <span className="text-[#059669]">FREE</span>
+                          ) : (
+                            formatInr(parsedItems.delivery_fee_inr)
+                          )}
+                        </li>
+                      )}
                       {parsedItems.gift_note && (
                         <li className="pt-1 font-semibold text-[#BE1255]">
                           🎁 Gift Note: &ldquo;{parsedItems.gift_note}&rdquo;
@@ -295,21 +320,23 @@ export const CustomerPortalPage: React.FC<{ onNavigate: (path: RoutePath) => voi
           )}
         </div>
 
-        {/* Right Sidebar: Referrals & Support */}
+        {/* Right Sidebar: Viral Invites & Support */}
         <div className="space-y-6 lg:col-span-4">
           <Card className="bg-[#ECFDF5]/60 border-[#A7F3D0]">
-            <h3 className="text-base font-bold text-[#065F46]">Share Mini Donut Joy</h3>
+            <h3 className="text-base font-bold text-[#065F46]">Share With Friends &amp; Groups</h3>
             <p className="mt-1 text-xs text-[#065F46]">
-              Invite friends in Garia/Kolkata with your code when they register for party boxes.
+              Share your personal invite link in Kolkata WhatsApp groups. Friends who click get your code auto-applied!
             </p>
             <div className="mt-3 flex items-center justify-between rounded-xl bg-white px-3.5 py-2 border border-[#A7F3D0]">
-              <code className="font-bold text-[#2D1614]">{user?.referral_code}</code>
+              <code className="font-bold text-xs text-[#2D1614] truncate max-w-[200px]">
+                {user?.referral_code}
+              </code>
               <button
                 type="button"
                 onClick={copyReferral}
-                className="inline-flex items-center gap-1 text-xs font-bold text-[#059669] cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#059669] cursor-pointer shrink-0 ml-2"
               >
-                <Copy className="h-3.5 w-3.5" /> Copy
+                <Copy className="h-3.5 w-3.5" /> Copy Link
               </button>
             </div>
             <a
@@ -318,7 +345,7 @@ export const CustomerPortalPage: React.FC<{ onNavigate: (path: RoutePath) => voi
               rel="noopener noreferrer"
               className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#059669] px-3 py-2 text-xs font-bold text-white hover:bg-[#047857]"
             >
-              <MessageCircle className="h-4 w-4" /> Share Invite on WhatsApp
+              <MessageCircle className="h-4 w-4" /> Share on WhatsApp
             </a>
           </Card>
 
@@ -341,7 +368,7 @@ export const CustomerPortalPage: React.FC<{ onNavigate: (path: RoutePath) => voi
                 required
                 value={ticketMsg}
                 onChange={(e) => setTicketMsg(e.target.value)}
-                placeholder="Ask about custom letters, flavours, or slot timing..."
+                placeholder="Ask about flavours, party counts, or slot timing..."
               />
               <Button type="submit" variant="secondary" size="sm" className="w-full" loading={sendingTicket}>
                 Send to Kitchen Team

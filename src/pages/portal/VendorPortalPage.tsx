@@ -9,7 +9,12 @@ import {
   Share2,
   Truck,
 } from 'lucide-react';
-import { BRAND_CONFIG, buildUpiIntentUri, formatInr } from '../../config/appConfig';
+import {
+  BRAND_CONFIG,
+  buildUpiIntentUri,
+  formatInr,
+  getIstDateString,
+} from '../../config/appConfig';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { api } from '../../services/api';
@@ -43,21 +48,15 @@ export const VendorPortalPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Standing order state
   const [standing, setStanding] = useState<Record<string, number>>({});
   const [savingStanding, setSavingStanding] = useState(false);
 
-  // Override state
-  const [overrideDate, setOverrideDate] = useState(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    return d.toISOString().slice(0, 10);
-  });
+  const istTomorrow = getIstDateString(1);
+  const [overrideDate, setOverrideDate] = useState(() => getIstDateString(1));
   const [overrideQty, setOverrideQty] = useState('50');
   const [overrideReason, setOverrideReason] = useState('');
   const [savingOverride, setSavingOverride] = useState(false);
 
-  // UPI payment submission state
   const [payAmount, setPayAmount] = useState('');
   const [utrRef, setUtrRef] = useState('');
   const [submittingPay, setSubmittingPay] = useState(false);
@@ -198,7 +197,6 @@ export const VendorPortalPage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
-      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-[#FDE68A] bg-[#FFFBEB] p-6">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -218,7 +216,6 @@ export const VendorPortalPage: React.FC = () => {
         </Button>
       </div>
 
-      {/* Pending Approval Alert */}
       {!isApproved && (
         <div className="rounded-2xl border border-[#FBBF24] bg-[#FEF3C7] p-4 text-sm text-[#92400E]">
           <strong>Account Status: {vendor.approval_status}.</strong>{' '}
@@ -228,7 +225,6 @@ export const VendorPortalPage: React.FC = () => {
         </div>
       )}
 
-      {/* KPIs */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Contract Rate"
@@ -264,7 +260,6 @@ export const VendorPortalPage: React.FC = () => {
         />
       </div>
 
-      {/* Standing Orders + Next-Morning Override */}
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-7">
           <h2 className="text-lg font-bold text-[#2D1614]">7-Day Standing Order Template</h2>
@@ -304,8 +299,9 @@ export const VendorPortalPage: React.FC = () => {
           <form onSubmit={handleSubmitOverride} className="mt-4 space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <InputField
-                label="Target Morning Date"
+                label="Target Morning Date (IST)"
                 type="date"
+                min={istTomorrow}
                 required
                 disabled={!isApproved}
                 value={overrideDate}
@@ -350,7 +346,6 @@ export const VendorPortalPage: React.FC = () => {
         </Card>
       </div>
 
-      {/* Deliveries + UPI Ledger Submission */}
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-7">
           <h2 className="text-lg font-bold text-[#2D1614]">Morning Delivery Schedule &amp; History</h2>

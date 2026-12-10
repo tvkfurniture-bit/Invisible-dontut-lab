@@ -37,6 +37,42 @@ const VALID_PATHS: RoutePath[] = [
   '/admin',
 ];
 
+const CAPTURED_REF_KEY = 'idl_captured_ref_code';
+
+export function getCapturedReferralCode(): string {
+  try {
+    return window.sessionStorage.getItem(CAPTURED_REF_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setCapturedReferralCode(code: string): void {
+  try {
+    if (code) {
+      window.sessionStorage.setItem(CAPTURED_REF_KEY, code.trim().toUpperCase());
+    }
+  } catch {
+    // Ignore storage restriction
+  }
+}
+
+function captureReferralFromUrl(): void {
+  try {
+    const rawSearch = window.location.search;
+    const hash = window.location.hash;
+    const queryInHash = hash.includes('?') ? hash.slice(hash.indexOf('?')) : '';
+
+    const params = new URLSearchParams(rawSearch || queryInHash);
+    const refCode = params.get('ref') || params.get('referred_by') || '';
+    if (refCode && refCode.length >= 3 && refCode.length <= 30) {
+      setCapturedReferralCode(refCode);
+    }
+  } catch {
+    // Ignore parsing error
+  }
+}
+
 function parseHashRoute(): RoutePath {
   const raw = window.location.hash.replace(/^#/, '') || '/';
   const clean = raw.split('?')[0] as RoutePath;
@@ -95,10 +131,15 @@ class RouteErrorBoundary extends React.Component<
 
 export const App: React.FC = () => {
   const { user, bootLoading } = useAuth();
-  const [currentPath, setCurrentPath] = useState<RoutePath>(() => parseHashRoute());
+  const [currentPath, setCurrentPath] = useState<RoutePath>(() => {
+    captureReferralFromUrl();
+    return parseHashRoute();
+  });
 
   useEffect(() => {
+    captureReferralFromUrl();
     const onHashChange = () => {
+      captureReferralFromUrl();
       setCurrentPath(parseHashRoute());
     };
     window.addEventListener('hashchange', onHashChange);
@@ -133,7 +174,7 @@ export const App: React.FC = () => {
       if (user.role !== 'ADMIN' && user.role !== 'STAFF') {
         return (
           <div className="mx-auto max-w-lg px-4 py-16">
-            <Card className="text-center space-y-4">
+            <Card className="space-y-4 text-center">
               <h1 className="text-xl font-bold text-[#2D1614]">Restricted Area</h1>
               <p className="text-sm text-[#5C3A35]">
                 The Kitchen Command Centre is restricted to authorized Admin and Shift Staff accounts.
@@ -151,7 +192,7 @@ export const App: React.FC = () => {
       if (user.role === 'ADMIN' || user.role === 'STAFF') {
         return (
           <div className="mx-auto max-w-lg px-4 py-16">
-            <Card className="text-center space-y-4">
+            <Card className="space-y-4 text-center">
               <h1 className="text-xl font-bold text-[#2D1614]">Signed in as {user.role}</h1>
               <p className="text-sm text-[#5C3A35]">
                 Manage all B2B vendors, morning prep sheets, and deliveries from the Admin Command Centre.
@@ -164,7 +205,7 @@ export const App: React.FC = () => {
       if (user.role !== 'VENDOR') {
         return (
           <div className="mx-auto max-w-lg px-4 py-16">
-            <Card className="text-center space-y-4">
+            <Card className="space-y-4 text-center">
               <h1 className="text-xl font-bold text-[#2D1614]">B2B Vendor Portal</h1>
               <p className="text-sm text-[#5C3A35]">
                 This dashboard is for registered Morning Medu Vada B2B partners.
@@ -182,7 +223,7 @@ export const App: React.FC = () => {
       if (user.role === 'ADMIN' || user.role === 'STAFF') {
         return (
           <div className="mx-auto max-w-lg px-4 py-16">
-            <Card className="text-center space-y-4">
+            <Card className="space-y-4 text-center">
               <h1 className="text-xl font-bold text-[#2D1614]">Signed in as {user.role}</h1>
               <p className="text-sm text-[#5C3A35]">
                 Manage all B2C direct pre-orders and UPI verifications inside the Admin Command Centre.

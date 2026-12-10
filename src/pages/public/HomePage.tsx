@@ -77,10 +77,10 @@ export const HomePage: React.FC<{ onNavigate: (path: RoutePath) => void }> = ({ 
               <Button
                 size="lg"
                 variant="primary"
-                rightIcon={<ArrowRight className="h-4 w-4" />}
                 onClick={() => onNavigate('/menu')}
               >
-                Build Your Donut Box
+                <span>Build Your Donut Box</span>
+                <ArrowRight className="h-4 w-4" />
               </Button>
               <Button
                 size="lg"

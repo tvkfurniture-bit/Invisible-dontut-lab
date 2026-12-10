@@ -3,6 +3,7 @@ import {
   Check,
   ExternalLink,
   Gift,
+  Info,
   MessageCircle,
   Minus,
   Plus,
@@ -15,6 +16,7 @@ import {
   buildUpiIntentUri,
   buildWhatsAppUrl,
   formatInr,
+  getIstDateString,
   roundCurrency,
 } from '../../config/appConfig';
 import { useAuth } from '../../context/AuthContext';
@@ -39,6 +41,14 @@ const GLAZE_THEMES = [
   'All Dark & Milk Chocolate Crunch',
 ];
 
+const GLAZE_SWATCHES = [
+  { label: 'Strawberry Pink', color: '#FF2E7E' },
+  { label: 'Sky Sprinkle', color: '#38BDF8' },
+  { label: 'Mint Pistachio', color: '#34D399' },
+  { label: 'Morde Dark Choco', color: '#4A2511' },
+  { label: 'Buttercream Yellow', color: '#FBBF24' },
+];
+
 interface CartLine {
   product: Product;
   qty: number;
@@ -51,11 +61,13 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
   const { products, settings, user, backendConfigured } = useAuth();
   const { showToast } = useToast();
 
+  const istToday = useMemo(() => getIstDateString(0), []);
   const [filter, setFilter] = useState<'ALL' | 'B2C_DONUT' | 'B2B_VADA'>('B2C_DONUT');
   const [selectedGlazeByProd, setSelectedGlazeByProd] = useState<Record<string, string>>({});
+  const [detailProduct, setDetailProduct] = useState<Product | null>(null);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [giftNote, setGiftNote] = useState('');
-  const [orderDate, setOrderDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [orderDate, setOrderDate] = useState(() => getIstDateString(0));
   const [deliverySlot, setDeliverySlot] = useState('4:00 PM - 6:00 PM IST');
   const [fulfillmentType, setFulfillmentType] = useState<'PICKUP_GARIA' | 'LOCAL_DELIVERY'>('PICKUP_GARIA');
   const [submitting, setSubmitting] = useState(false);
@@ -178,11 +190,11 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       {/* Header Banner */}
-      <div className="rounded-3xl border border-[#FFC9E1] bg-gradient-to-r from-[#FFF8C9] via-[#FFE4F0]/60 to-[#ECFDF5] p-6 sm:p-8">
+      <div className="rounded-3xl border border-[#FFC9E1] bg-gradient-to-r from-[#FFF8C9] via-[#FFE4F0]/65 to-[#ECFDF5] p-6 sm:p-8 shadow-box">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <Badge tone="berry">
-              <Sparkles className="h-3.5 w-3.5" /> 2:00 PM – 8:00 PM Fresh Glaze Shift
+              <Sparkles className="h-3.5 w-3.5" /> 2:00 PM – 8:00 PM IST Fresh Glaze Shift
             </Badge>
             <h1 className="mt-2 text-3xl font-bold text-[#2D1614] sm:text-4xl">
               Mini Donut Gift Boxes &amp; Assortments
@@ -190,6 +202,20 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
             <p className="mt-2 max-w-2xl text-sm text-[#5C3A35]">
               100% eggless mini donuts glazed fresh in Boalia, Garia. Customize your glaze theme, add a birthday or celebration gift message, and pre-order direct with <strong>0% aggregator commission</strong>.
             </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {GLAZE_SWATCHES.map((sw) => (
+                <span
+                  key={sw.label}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-[#2D1614] border border-[#EADBC6]"
+                >
+                  <span
+                    className="h-2.5 w-2.5 rounded-full border border-black/10"
+                    style={{ backgroundColor: sw.color }}
+                  />
+                  {sw.label}
+                </span>
+              ))}
+            </div>
           </div>
           <div className="flex flex-wrap gap-2">
             {settings.zomato_url && (
@@ -245,21 +271,31 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
             const isB2C = prod.channel === 'B2C_DONUT';
             const selectedTheme = selectedGlazeByProd[prod.product_id] || GLAZE_THEMES[0];
             return (
-              <Card key={prod.product_id} className="flex flex-col justify-between">
+              <Card key={prod.product_id} className="flex flex-col justify-between transition hover:-translate-y-0.5">
                 <div>
                   <ProductBoxArtwork imageKey={prod.image_key} name={prod.name} />
                   <div className="mt-4 flex items-center justify-between gap-2">
                     <Badge tone={isB2C ? 'berry' : 'amber'}>
                       {prod.pack_size_pcs} Pcs • {prod.category}
                     </Badge>
-                    <button
-                      type="button"
-                      onClick={() => handleShareProduct(prod)}
-                      aria-label={`Share ${prod.name}`}
-                      className="rounded-lg p-1.5 text-[#5C3A35] hover:bg-[#F6EFE4] cursor-pointer"
-                    >
-                      <Share2 className="h-4 w-4" />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setDetailProduct(prod)}
+                        aria-label={`View specs for ${prod.name}`}
+                        className="rounded-lg p-1.5 text-[#5C3A35] hover:bg-[#F6EFE4] cursor-pointer"
+                      >
+                        <Info className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleShareProduct(prod)}
+                        aria-label={`Share ${prod.name}`}
+                        className="rounded-lg p-1.5 text-[#5C3A35] hover:bg-[#F6EFE4] cursor-pointer"
+                      >
+                        <Share2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
 
                   <div className="mt-2 flex items-baseline justify-between gap-2">
@@ -269,7 +305,7 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
                     </span>
                   </div>
 
-                  <p className="mt-1.5 text-sm text-[#5C3A35]">{prod.description}</p>
+                  <p className="mt-1.5 text-sm leading-relaxed text-[#5C3A35]">{prod.description}</p>
 
                   {isB2C && (
                     <div className="mt-4">
@@ -288,14 +324,17 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
                   )}
                 </div>
 
-                <div className="mt-5 pt-4 border-t border-[#F6EFE4]">
+                <div className="mt-5 flex gap-2 border-t border-[#F6EFE4] pt-4">
                   <Button
-                    className="w-full"
+                    className="flex-1"
                     variant={isB2C ? 'primary' : 'amber'}
                     leftIcon={isB2C ? <Plus className="h-4 w-4" /> : undefined}
                     onClick={() => addToCart(prod)}
                   >
-                    {isB2C ? 'Add Box to Pre-Order' : 'Go to B2B Vendor Partner Page'}
+                    {isB2C ? 'Add Box to Order' : 'B2B Partner Info'}
+                  </Button>
+                  <Button variant="outline" size="md" onClick={() => setDetailProduct(prod)}>
+                    Specs
                   </Button>
                 </div>
               </Card>
@@ -388,10 +427,10 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
 
                 <div className="grid gap-3 sm:grid-cols-2">
                   <InputField
-                    label="Order Date"
+                    label="Order Date (IST)"
                     type="date"
                     value={orderDate}
-                    min={new Date().toISOString().slice(0, 10)}
+                    min={istToday}
                     onChange={(e) => setOrderDate(e.target.value)}
                   />
                   <SelectField
@@ -448,6 +487,58 @@ export const MenuAndCatalogPage: React.FC<{ onNavigate: (path: RoutePath) => voi
           </Card>
         </div>
       </div>
+
+      {/* Box Specification & Details Modal */}
+      <Modal
+        open={Boolean(detailProduct)}
+        onClose={() => setDetailProduct(null)}
+        title={detailProduct?.name || 'Offering Specifications'}
+      >
+        {detailProduct && (
+          <div className="space-y-4">
+            <ProductBoxArtwork imageKey={detailProduct.image_key} name={detailProduct.name} />
+            <div className="flex items-center justify-between">
+              <Badge tone={detailProduct.channel === 'B2B_VADA' ? 'amber' : 'berry'}>
+                SKU: {detailProduct.sku} • {detailProduct.pack_size_pcs} Pieces
+              </Badge>
+              <span className="num-tabular text-xl font-extrabold text-[#FF2E7E]">
+                {formatInr(detailProduct.base_price_inr)}
+              </span>
+            </div>
+            <p className="text-sm leading-relaxed text-[#5C3A35]">{detailProduct.description}</p>
+            <div className="rounded-xl border border-[#EADBC6] bg-[#FFFDF9] p-3.5 text-xs space-y-1.5 text-[#5C3A35]">
+              <p className="font-bold text-[#2D1614]">Included Flavours / Specs:</p>
+              <div className="flex flex-wrap gap-1.5">
+                {detailProduct.flavors.map((fl) => (
+                  <span key={fl} className="rounded-full bg-[#FFE4F0] px-2.5 py-0.5 font-semibold text-[#BE1255]">
+                    {fl}
+                  </span>
+                ))}
+              </div>
+              <p className="pt-2">
+                {detailProduct.channel === 'B2B_VADA'
+                  ? '• Portion: 20g raw batter | Fried at 175°C in Dedicated Drum A | 06:15–07:15 AM Thermal Drop.'
+                  : '• 100% Eggless • Fried at 180°C in Sweet Drum B • Packed on greaseproof liner with tamper seal in Room 2.'}
+              </p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => handleShareProduct(detailProduct)} leftIcon={<Share2 className="h-4 w-4" />}>
+                Share
+              </Button>
+              <Button
+                variant={detailProduct.channel === 'B2B_VADA' ? 'amber' : 'primary'}
+                onClick={() => {
+                  const target = detailProduct;
+                  setDetailProduct(null);
+                  addToCart(target);
+                }}
+              >
+                {detailProduct.channel === 'B2B_VADA' ? 'Go to B2B Program' : 'Add Box to Order'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       {/* Direct Pre-Order Confirmation & Zero-Fee UPI Modal */}
       <Modal

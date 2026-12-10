@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Calculator, CheckCircle2, Clock, ShieldCheck, Store, Truck } from 'lucide-react';
+import { Calculator, CheckCircle2, Clock, Gift, ShieldCheck, Store, Truck } from 'lucide-react';
+import { getCapturedReferralCode } from '../../App';
 import {
   BRAND_CONFIG,
   calculateB2BVendorEconomics,
@@ -18,7 +19,6 @@ export const B2BVendorPartnerPage: React.FC<{ onNavigate: (path: RoutePath) => v
   const { settings, setAuthSession, backendConfigured } = useAuth();
   const { showToast } = useToast();
 
-  // Interactive Deterministic Margin Calculator State
   const [calcQty, setCalcQty] = useState<number>(100);
   const [retailPrice, setRetailPrice] = useState<number>(5.0);
   const wholesalePrice = Number(settings.b2b_default_unit_price_inr || 3.5);
@@ -28,7 +28,7 @@ export const B2BVendorPartnerPage: React.FC<{ onNavigate: (path: RoutePath) => v
     [calcQty, wholesalePrice, retailPrice]
   );
 
-  // Onboarding Form State
+  const capturedCode = getCapturedReferralCode();
   const [fullName, setFullName] = useState('');
   const [businessName, setBusinessName] = useState('');
   const [stallLocation, setStallLocation] = useState('');
@@ -37,7 +37,7 @@ export const B2BVendorPartnerPage: React.FC<{ onNavigate: (path: RoutePath) => v
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [dailyQty, setDailyQty] = useState('50');
-  const [referredBy, setReferredBy] = useState('');
+  const [referredBy, setReferredBy] = useState(() => capturedCode);
   const [submitting, setSubmitting] = useState(false);
 
   const handleApply = async (e: React.FormEvent) => {
@@ -214,6 +214,13 @@ export const B2BVendorPartnerPage: React.FC<{ onNavigate: (path: RoutePath) => v
             <p className="mt-1 text-sm text-[#5C3A35]">
               Register your stall below to unlock the B2B Vendor Portal. Our Boalia kitchen reviews applications and schedules a sample tasting batch.
             </p>
+
+            {capturedCode && (
+              <div className="mt-4 flex items-center gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2 text-xs font-semibold text-[#92400E]">
+                <Gift className="h-4 w-4 text-[#D97706]" />
+                <span>Neighbour Stall Invitation Applied: <strong>{capturedCode}</strong></span>
+              </div>
+            )}
 
             <form onSubmit={handleApply} className="mt-6 space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">

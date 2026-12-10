@@ -14,6 +14,15 @@ import {
   UserProfile,
 } from '../types';
 
+const CORE_FLAVOURS = [
+  'Classic Sugar Dust',
+  'Cinnamon Crunch',
+  'Choco Bliss',
+  'White Choco Dream',
+  'Choco Crunch',
+  'Strawberry Pop',
+];
+
 /**
  * Non-transactional launch catalog template shown ONLY when the GAS backend URL
  * is not yet connected, so visitors can inspect the real audited menu specs
@@ -22,42 +31,73 @@ import {
 const LAUNCH_CATALOG_TEMPLATE: Product[] = [
   {
     product_id: 'preview-b2c-6',
-    sku: 'IDL-B2C-06-CLS',
-    name: 'Classic Glaze Mini Box (6 Pcs)',
+    sku: 'IDL-B2C-06-TRT',
+    name: '6-Piece Mini Treat Box',
     channel: 'B2C_DONUT',
-    category: 'Mini Donut Boxes',
+    category: 'Core Boxes',
     pack_size_pcs: 6,
-    description: 'Six freshly fried eggless mini donuts dipped in Morde dark, milk, and strawberry glazes with crunch sprinkles.',
-    flavors: ['Strawberry Sprinkle', 'Dark Choco Crunch', 'Vanilla Buttercream'],
+    description:
+      'One of each of our 6 core eggless mini donut flavours: Classic Sugar Dust, Cinnamon Crunch, Choco Bliss, White Choco Dream, Choco Crunch & Strawberry Pop.',
+    flavors: CORE_FLAVOURS,
     base_price_inr: 109,
     image_key: 'box_6_classic',
     is_featured: false,
   },
   {
     product_id: 'preview-b2c-12',
-    sku: 'IDL-B2C-12-SIG',
-    name: 'Signature Assortment Box (12 Pcs)',
+    sku: 'IDL-B2C-12-LOV',
+    name: '12-Piece Donut Lover Box',
     channel: 'B2C_DONUT',
-    category: 'Mini Donut Boxes',
+    category: 'Core Boxes',
     pack_size_pcs: 12,
-    description: 'Signature 12-piece gift-ready kraft box with strawberry, dark chocolate compound, caramel & sky sprinkle mini donuts.',
-    flavors: ['Strawberry Glaze', 'Dark Choco Morde', 'Sky Sprinkle', 'Salted Caramel'],
+    description:
+      'Twelve freshly fried eggless mini donuts (2 of each core flavour) glazed warm and packed in a gift-ready box.',
+    flavors: CORE_FLAVOURS,
     base_price_inr: 189,
     image_key: 'box_12_signature',
     is_featured: true,
   },
   {
     product_id: 'preview-b2c-24',
-    sku: 'IDL-B2C-24-CEL',
-    name: 'Celebration & Gift Message Box (24 Pcs)',
+    sku: 'IDL-B2C-24-PTY',
+    name: '24-Piece Party Box',
     channel: 'B2C_DONUT',
-    category: 'Celebration Boxes',
+    category: 'Core Boxes',
     pack_size_pcs: 24,
-    description: 'Festive & birthday party box of 24 mini donuts with customizable occasion message card & multi-glaze assortment.',
-    flavors: ['Birthday Sprinkles', 'Mint Pistachio', 'Dark Choco', 'Berry Frost'],
+    description:
+      'Party-size box of 24 assorted mini donuts across all 6 core flavours with optional custom birthday/celebration lid note.',
+    flavors: CORE_FLAVOURS,
     base_price_inr: 359,
     image_key: 'box_24_celebration',
     is_featured: true,
+  },
+  {
+    product_id: 'preview-b2c-12-choc',
+    sku: 'IDL-B2C-12-CHC',
+    name: 'Chocolate Lovers Box (12 Pcs)',
+    channel: 'B2C_DONUT',
+    category: 'Signature Combos',
+    pack_size_pcs: 12,
+    description:
+      'Signature chocolate trio assortment featuring Choco Bliss, White Choco Dream & Choco Crunch dipped in Morde compound glazes.',
+    flavors: ['Choco Bliss', 'White Choco Dream', 'Choco Crunch'],
+    base_price_inr: 199,
+    image_key: 'box_12_signature',
+    is_featured: true,
+  },
+  {
+    product_id: 'preview-b2c-12-sig',
+    sku: 'IDL-B2C-12-SIG',
+    name: 'Lab Signature Collection (12 Pcs)',
+    channel: 'B2C_DONUT',
+    category: 'Signature Combos',
+    pack_size_pcs: 12,
+    description:
+      'Our flagship curated box showcasing all 6 core flavours finished with Chocolate & White Chocolate drizzle, sprinkles, and cinnamon sugar.',
+    flavors: CORE_FLAVOURS,
+    base_price_inr: 199,
+    image_key: 'box_12_signature',
+    is_featured: false,
   },
   {
     product_id: 'preview-b2b-50',
@@ -66,7 +106,8 @@ const LAUNCH_CATALOG_TEMPLATE: Product[] = [
     channel: 'B2B_VADA',
     category: 'B2B Morning Supply',
     pack_size_pcs: 50,
-    description: 'Standardized 20g crisp-outside mini Medu Vadas delivered hot between 6:15 AM – 7:15 AM in Garia/Boalia.',
+    description:
+      'Standardized 20g crisp-outside mini Medu Vadas delivered hot between 6:15 AM – 7:15 AM in Garia/Boalia.',
     flavors: ['Classic Urad Dal & Pepper', 'Ginger & Curry Leaf'],
     base_price_inr: 175,
     image_key: 'b2b_vada_pack',

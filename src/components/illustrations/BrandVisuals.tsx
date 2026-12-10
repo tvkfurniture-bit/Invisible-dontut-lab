@@ -48,21 +48,21 @@ const MiniDonutSvg: React.FC<{
   labelChar,
 }) => (
   <g transform={`translate(${cx}, ${cy})`}>
-    <circle cx="0" cy="3.5" r={r} fill="rgba(45,22,20,0.16)" />
+    <circle cx="0" cy="3" r={r} fill="rgba(45,22,20,0.16)" />
     <circle cx="0" cy="0" r={r} fill="#E5A567" />
-    <circle cx="0" cy="-1" r={r * 0.87} fill={glaze} />
+    <circle cx="0" cy="-0.8" r={r * 0.87} fill={glaze} />
     <path
       d={`M ${-r * 0.55} ${-r * 0.25} A ${r * 0.62} ${r * 0.62} 0 0 1 ${r * 0.28} ${-r * 0.58}`}
       stroke="rgba(255,255,255,0.45)"
-      strokeWidth={Math.max(2, r * 0.12)}
+      strokeWidth={Math.max(1.6, r * 0.12)}
       strokeLinecap="round"
       fill="none"
     />
     <circle cx="0" cy="0" r={r * 0.3} fill="#FFFDF9" />
-    <rect x={-r * 0.55} y={-r * 0.42} width="5" height="2.2" rx="1.1" transform="rotate(-25)" fill={sprinkleA} />
-    <rect x={r * 0.25} y={-r * 0.52} width="5" height="2.2" rx="1.1" transform="rotate(28)" fill={sprinkleB} />
-    <rect x={r * 0.35} y={r * 0.25} width="5" height="2.2" rx="1.1" transform="rotate(-35)" fill={sprinkleA} />
-    <rect x={-r * 0.48} y={r * 0.32} width="5" height="2.2" rx="1.1" transform="rotate(22)" fill={sprinkleB} />
+    <rect x={-r * 0.55} y={-r * 0.42} width={Math.max(3.5, r * 0.22)} height={Math.max(1.6, r * 0.1)} rx="1" transform="rotate(-25)" fill={sprinkleA} />
+    <rect x={r * 0.25} y={-r * 0.52} width={Math.max(3.5, r * 0.22)} height={Math.max(1.6, r * 0.1)} rx="1" transform="rotate(28)" fill={sprinkleB} />
+    <rect x={r * 0.35} y={r * 0.25} width={Math.max(3.5, r * 0.22)} height={Math.max(1.6, r * 0.1)} rx="1" transform="rotate(-35)" fill={sprinkleA} />
+    <rect x={-r * 0.48} y={r * 0.32} width={Math.max(3.5, r * 0.22)} height={Math.max(1.6, r * 0.1)} rx="1" transform="rotate(22)" fill={sprinkleB} />
     {labelChar && (
       <g>
         <circle cx="0" cy="0" r={r * 0.44} fill="#FFFFFF" />
@@ -83,7 +83,7 @@ const MiniDonutSvg: React.FC<{
 );
 
 /* ============================================================================
- * 2. HERO CELEBRATION GIFT BOX VISUAL
+ * 2. HERO CELEBRATION GIFT BOX VISUAL (12 DONUTS)
  * ============================================================================ */
 export const HeroCelebrationBoxVisual: React.FC = () => (
   <div className="relative mx-auto w-full max-w-lg select-none">
@@ -101,7 +101,7 @@ export const HeroCelebrationBoxVisual: React.FC = () => (
         viewBox="0 0 460 300"
         className="w-full h-auto"
         role="img"
-        aria-label="Open kraft and mint gift box filled with colourful glazed mini donuts"
+        aria-label="Open kraft and mint gift box filled with 12 colourful glazed mini donuts"
       >
         <rect x="20" y="28" width="420" height="252" rx="22" fill="#D4B483" stroke="#B6915B" strokeWidth="3" />
         <rect x="34" y="42" width="392" height="224" rx="16" fill="#FFE4F0" stroke="#F9A8D4" strokeWidth="2" />
@@ -142,13 +142,12 @@ export const HeroCelebrationBoxVisual: React.FC = () => (
 );
 
 /* ============================================================================
- * 3. PRODUCT IMAGE RENDERER (REAL PHOTO URL / REPO PATH + SVG FALLBACK)
+ * 3. PRODUCT IMAGE RENDERER (REAL PHOTO + EXACT 6/12/24 SVG FALLBACK)
  * ============================================================================ */
 function resolveProductImageUrl(imageKey: string): string | null {
   const raw = String(imageKey || '').trim();
   if (!raw) return null;
 
-  // Google Drive share link conversion
   const driveMatch =
     raw.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/) ||
     raw.match(/drive\.google\.com\/open\?id=([A-Za-z0-9_-]+)/);
@@ -168,7 +167,26 @@ function resolveProductImageUrl(imageKey: string): string | null {
   return null;
 }
 
-export const ProductBoxArtwork: React.FC<{ imageKey: string; name: string }> = ({ imageKey, name }) => {
+const CORE_GLAZES = [
+  { glaze: '#FDE68A', a: '#FFFFFF', b: '#D97706' }, // Classic Sugar Dust
+  { glaze: '#D97706', a: '#FDE68A', b: '#FFFFFF' }, // Cinnamon Crunch
+  { glaze: '#4A2511', a: '#FDE047', b: '#FFFFFF' }, // Choco Bliss
+  { glaze: '#FFFDF5', a: '#4A2511', b: '#D97706' }, // White Choco Dream
+  { glaze: '#78350F', a: '#FDE047', b: '#FB923C' }, // Choco Crunch
+  { glaze: '#FF2E7E', a: '#FFFFFF', b: '#38BDF8' }, // Strawberry Pop
+];
+
+const CHOCO_GLAZES = [
+  { glaze: '#4A2511', a: '#FDE047', b: '#FFFFFF' }, // Choco Bliss
+  { glaze: '#FFFDF5', a: '#4A2511', b: '#D97706' }, // White Choco Dream
+  { glaze: '#78350F', a: '#FDE047', b: '#FB923C' }, // Choco Crunch
+];
+
+export const ProductBoxArtwork: React.FC<{
+  imageKey: string;
+  name: string;
+  packSize?: number;
+}> = ({ imageKey, name, packSize }) => {
   const photoUrl = resolveProductImageUrl(imageKey);
   const [imgFailed, setImgFailed] = useState(false);
 
@@ -239,41 +257,69 @@ export const ProductBoxArtwork: React.FC<{ imageKey: string; name: string }> = (
     );
   }
 
-  const is24 = imageKey.includes('24');
-  const is6 = imageKey.includes('6');
-  const wrapBg = is24
-    ? 'border-[#A7F3D0] bg-gradient-to-br from-[#ECFDF5] to-[#D1FAE5]/60'
-    : is6
-    ? 'border-[#BAE6FD] bg-gradient-to-br from-[#F0F9FF] to-[#E0F2FE]/70'
-    : 'border-[#FDE68A] bg-gradient-to-br from-[#FFF8C9] to-[#FFE4F0]/60';
-  const boxFill = is24 ? '#6EE7B7' : '#D9BE94';
+  // Determine exact piece count (6, 12, or 24)
+  const detectedCount =
+    packSize === 24 || imageKey.includes('24') || name.includes('24')
+      ? 24
+      : packSize === 6 || imageKey.includes('6') || name.includes('6')
+      ? 6
+      : 12;
+
+  const isChocoOnly = name.toLowerCase().includes('chocolate');
+  const palette = isChocoOnly ? CHOCO_GLAZES : CORE_GLAZES;
+
+  const cols = detectedCount === 24 ? 6 : detectedCount === 6 ? 3 : 4;
+  const rows = detectedCount / cols;
+  const radius = detectedCount === 24 ? 14.5 : detectedCount === 6 ? 25 : 18.5;
+
+  const startX = detectedCount === 24 ? 57 : detectedCount === 6 ? 96 : 72;
+  const stepX = detectedCount === 24 ? 49 : detectedCount === 6 ? 84 : 72;
+  const startY = detectedCount === 24 ? 43 : detectedCount === 6 ? 64 : 52;
+  const stepY = detectedCount === 24 ? 34.5 : detectedCount === 6 ? 62 : 44;
+
+  const donuts: Array<{ cx: number; cy: number; idx: number }> = [];
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      donuts.push({
+        cx: startX + col * stepX,
+        cy: startY + row * stepY,
+        idx: row * cols + col,
+      });
+    }
+  }
+
+  const wrapBg =
+    detectedCount === 24
+      ? 'border-[#A7F3D0] bg-gradient-to-br from-[#ECFDF5] to-[#D1FAE5]/60'
+      : detectedCount === 6
+      ? 'border-[#BAE6FD] bg-gradient-to-br from-[#F0F9FF] to-[#E0F2FE]/70'
+      : 'border-[#FDE68A] bg-gradient-to-br from-[#FFF8C9] to-[#FFE4F0]/60';
+  const boxFill = detectedCount === 24 ? '#6EE7B7' : '#D9BE94';
 
   return (
     <div className={`overflow-hidden rounded-2xl border-2 p-2.5 ${wrapBg}`}>
-      <svg viewBox="0 0 360 190" className="w-full h-auto" role="img" aria-label={name}>
+      <svg
+        viewBox="0 0 360 190"
+        className="w-full h-auto"
+        role="img"
+        aria-label={`${name} showing ${detectedCount} mini donuts`}
+      >
         <rect x="14" y="12" width="332" height="166" rx="18" fill={boxFill} stroke="#B89768" strokeWidth="2" />
         <rect x="24" y="22" width="312" height="146" rx="13" fill="#FFE4F0" />
-        {is6 ? (
-          <>
-            <MiniDonutSvg cx={102} cy={66} r={24} glaze="#FF2E7E" />
-            <MiniDonutSvg cx={180} cy={66} r={24} glaze="#4A2511" />
-            <MiniDonutSvg cx={258} cy={66} r={24} glaze="#38BDF8" />
-            <MiniDonutSvg cx={102} cy={124} r={24} glaze="#FBBF24" />
-            <MiniDonutSvg cx={180} cy={124} r={24} glaze="#34D399" />
-            <MiniDonutSvg cx={258} cy={124} r={24} glaze="#FF2E7E" />
-          </>
-        ) : (
-          <>
-            <MiniDonutSvg cx={78} cy={66} r={22} glaze="#FF2E7E" labelChar={is24 ? 'H' : undefined} />
-            <MiniDonutSvg cx={146} cy={66} r={22} glaze="#38BDF8" labelChar={is24 ? 'B' : undefined} />
-            <MiniDonutSvg cx={214} cy={66} r={22} glaze="#34D399" labelChar={is24 ? 'D' : undefined} />
-            <MiniDonutSvg cx={282} cy={66} r={22} glaze="#4A2511" />
-            <MiniDonutSvg cx={78} cy={124} r={22} glaze="#FBBF24" />
-            <MiniDonutSvg cx={146} cy={124} r={22} glaze="#FF2E7E" />
-            <MiniDonutSvg cx={214} cy={124} r={22} glaze="#4A2511" />
-            <MiniDonutSvg cx={282} cy={124} r={22} glaze="#38BDF8" />
-          </>
-        )}
+        {donuts.map((d) => {
+          const g = palette[d.idx % palette.length];
+          return (
+            <MiniDonutSvg
+              key={d.idx}
+              cx={d.cx}
+              cy={d.cy}
+              r={radius}
+              glaze={g.glaze}
+              sprinkleA={g.a}
+              sprinkleB={g.b}
+            />
+          );
+        })}
       </svg>
     </div>
   );

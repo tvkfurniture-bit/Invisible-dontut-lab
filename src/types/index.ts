@@ -40,6 +40,9 @@ export interface PublicSettings {
   zomato_url: string;
   swiggy_url: string;
   gbp_url: string;
+  local_delivery_fee_inr: number;
+  free_delivery_threshold_inr: number;
+  viral_offer_text: string;
   b2b_cutoff_hour_ist: number;
   b2b_default_unit_price_inr: number;
 }

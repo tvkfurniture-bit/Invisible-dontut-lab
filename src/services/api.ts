@@ -67,8 +67,6 @@ async function postAction<T>(
 
   let response: Response;
   try {
-    // Content-Type: text/plain prevents CORS preflight OPTIONS requests,
-    // which Google Apps Script Web Apps do not support.
     response = await fetch(GAS_WEBAPP_URL, {
       method: 'POST',
       headers: {
@@ -317,6 +315,19 @@ export const api = {
     base_price_inr: number;
   }): Promise<{ product: Product }> {
     return postAction('admin.upsertProduct', payload, true);
+  },
+
+  addInventoryItem(payload: {
+    item_name: string;
+    shift_tag: 'MORNING' | 'EVENING' | 'SHARED';
+    unit: 'KG' | 'LITRE' | 'PCS' | 'BOX';
+    current_stock: number;
+    reorder_level: number;
+    unit_cost_inr: number;
+    record_purchase_expense?: boolean;
+    utr_ref?: string;
+  }): Promise<{ item: InventoryItem }> {
+    return postAction('admin.addInventoryItem', payload, true);
   },
 
   adjustInventory(payload: {

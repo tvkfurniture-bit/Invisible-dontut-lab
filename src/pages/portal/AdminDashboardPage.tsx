@@ -113,7 +113,7 @@ export const AdminDashboardPage: React.FC = () => {
   // Interactive Batch Recipe & Final Cost Calculator State
   const [recipeRows, setRecipeRows] = useState<RecipeIngredientRow[]>(INITIAL_RECIPE_ROWS);
   const [batchDonutsYield, setBatchDonutsYield] = useState('75');
-  const [extraPerDonutInr, setExtraPerDonutInr] = useState('1.82'); // Oil ₹0.24 + Glaze ₹1.12 + Topping ₹0.36 + Power ₹0.10
+  const [extraPerDonutInr, setExtraPerDonutInr] = useState('1.82');
   const [calcPackPcs, setCalcPackPcs] = useState('6');
   const [calcWastagePct, setCalcWastagePct] = useState('5');
   const [calcPkgPerBox, setCalcPkgPerBox] = useState('14');
@@ -145,8 +145,15 @@ export const AdminDashboardPage: React.FC = () => {
   const [oilChangeOk, setOilChangeOk] = useState(true);
   const [batchNotes, setBatchNotes] = useState('');
 
-  // Inventory Adjustment State
+  // Inventory Adjust & Add New Item State
   const [invDeltaByItem, setInvDeltaByItem] = useState<Record<string, string>>({});
+  const [newInvName, setNewInvName] = useState('');
+  const [newInvShift, setNewInvShift] = useState<'MORNING' | 'EVENING' | 'SHARED'>('EVENING');
+  const [newInvUnit, setNewInvUnit] = useState<'KG' | 'LITRE' | 'PCS' | 'BOX'>('KG');
+  const [newInvStock, setNewInvStock] = useState('0');
+  const [newInvReorder, setNewInvReorder] = useState('1');
+  const [newInvCost, setNewInvCost] = useState('0');
+  const [newInvRecordExpense, setNewInvRecordExpense] = useState(true);
 
   // Ledger Form State
   const [ledType, setLedType] = useState<'RAW_MATERIAL' | 'OVERHEAD' | 'B2B_PAYMENT' | 'B2C_REVENUE'>('RAW_MATERIAL');
@@ -191,7 +198,7 @@ export const AdminDashboardPage: React.FC = () => {
   const tomorrowB2BTotalPcs = useMemo(() => {
     if (!data) return 0;
     return data.b2bOrders
-      .filter((o) => o.order_date === tomorrowDate)
+      .filter((o) => String(o.order_date).slice(0, 10) === tomorrowDate)
       .reduce((sum, o) => sum + Number(o.quantity_pcs || 0), 0);
   }, [data, tomorrowDate]);
 
@@ -453,7 +460,7 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Main Layout: Clean Sticky Left Side Control Panel + Flexible Content Column */}
+      {/* Main Layout: Sticky Left Side Control Panel + Flexible Content Column */}
       <div className="mt-6 flex flex-col gap-6 lg:flex-row lg:items-start">
         <aside className="no-print w-full lg:w-64 lg:shrink-0 lg:sticky lg:top-24">
           <div className="rounded-2xl border border-[#EADBC6] bg-white p-3 shadow-box">
@@ -749,7 +756,7 @@ export const AdminDashboardPage: React.FC = () => {
                       <tbody className="divide-y divide-[#F6EFE4]">
                         {data.b2bOrders.slice(0, 30).map((ord) => (
                           <tr key={ord.b2b_order_id}>
-                            <td className="py-2.5 pr-3 font-semibold">{ord.order_date}</td>
+                            <td className="py-2.5 pr-3 font-semibold whitespace-nowrap">{String(ord.order_date).slice(0, 10)}</td>
                             <td className="py-2.5 pr-3">{vendorNameMap[ord.vendor_id] || ord.vendor_id.slice(0, 8)}</td>
                             <td className="num-tabular py-2.5 pr-3">{ord.quantity_pcs} pcs</td>
                             <td className="num-tabular py-2.5 pr-3 font-bold">{formatInr(ord.total_inr)}</td>
@@ -922,8 +929,8 @@ export const AdminDashboardPage: React.FC = () => {
                     </table>
                   </div>
 
-                  {/* Yield, Overhead & Pricing Parameters */}
-                  <div className="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                  {/* Clean Aligned Yield, Overhead & Pricing Inputs */}
+                  <div className="mt-4 grid grid-cols-2 items-start gap-3 sm:grid-cols-3 xl:grid-cols-6">
                     <InputField
                       label="Donuts / Batch"
                       type="number"
@@ -933,18 +940,18 @@ export const AdminDashboardPage: React.FC = () => {
                       helperText="Total pcs from 1 batch"
                     />
                     <InputField
-                      label="Oil+Glaze+Power/pc ₹"
+                      label="Extra / Pc (₹)"
                       type="number"
                       step="0.05"
                       min={0}
                       value={extraPerDonutInr}
                       onChange={(e) => setExtraPerDonutInr(e.target.value)}
-                      helperText="Default ₹1.82/pc"
+                      helperText="Oil+Glaze+Power ₹1.82"
                     />
                     <InputField label="Wastage %" type="number" step="0.5" value={calcWastagePct} onChange={(e) => setCalcWastagePct(e.target.value)} />
                     <InputField label="Pack Size (Pcs)" type="number" min={1} value={calcPackPcs} onChange={(e) => setCalcPackPcs(e.target.value)} />
-                    <InputField label="Packaging / Box ₹" type="number" step="0.5" value={calcPkgPerBox} onChange={(e) => setCalcPkgPerBox(e.target.value)} />
-                    <InputField label="Selling Price ₹" type="number" step="1" value={calcTargetPrice} onChange={(e) => setCalcTargetPrice(e.target.value)} />
+                    <InputField label="Pack Cost (₹)" type="number" step="0.5" value={calcPkgPerBox} onChange={(e) => setCalcPkgPerBox(e.target.value)} />
+                    <InputField label="Price (₹)" type="number" step="1" value={calcTargetPrice} onChange={(e) => setCalcTargetPrice(e.target.value)} />
                   </div>
 
                   {/* Deterministic Summary Cards */}
@@ -1043,18 +1050,18 @@ export const AdminDashboardPage: React.FC = () => {
                         />
                       </div>
                       <InputField label="Display Name" required value={skuName} onChange={(e) => setSkuName(e.target.value)} />
-                      <div className="grid gap-3 sm:grid-cols-4">
-                        <InputField label="Pcs" type="number" min={1} required value={skuPackSize} onChange={(e) => setSkuPackSize(e.target.value)} />
-                        <InputField label="Price ₹" type="number" step="0.5" required value={skuPrice} onChange={(e) => setSkuPrice(e.target.value)} />
-                        <InputField label="Food COGS ₹" type="number" step="0.01" value={skuCogs} onChange={(e) => setSkuCogs(e.target.value)} />
-                        <InputField label="Pack ₹" type="number" step="0.01" value={skuPkgCost} onChange={(e) => setSkuPkgCost(e.target.value)} />
+                      <div className="grid grid-cols-2 gap-3">
+                        <InputField label="Pack Pcs" type="number" min={1} required value={skuPackSize} onChange={(e) => setSkuPackSize(e.target.value)} />
+                        <InputField label="Sell Price (₹)" type="number" step="0.5" required value={skuPrice} onChange={(e) => setSkuPrice(e.target.value)} />
+                        <InputField label="Food COGS (₹)" type="number" step="0.01" value={skuCogs} onChange={(e) => setSkuCogs(e.target.value)} />
+                        <InputField label="Pack Cost (₹)" type="number" step="0.01" value={skuPkgCost} onChange={(e) => setSkuPkgCost(e.target.value)} />
                       </div>
                       <InputField
-                        label="Product Photo URL / Repo Path / SVG Preset"
+                        label="Product Photo URL / Repo Path / Preset"
                         value={skuImageKey}
                         onChange={(e) => setSkuImageKey(e.target.value)}
-                        placeholder="./images/chc-belgian.jpg or Drive link or box_6_classic"
-                        helperText="Put photos in public/images/ (e.g. ./images/chc-belgian.jpg) or paste a public Google Drive file link."
+                        placeholder="./images/chc-belgian.jpg or Drive link"
+                        helperText="Supports ./images/..., https://..., Google Drive links, or box_6_classic."
                       />
                       <TextareaField label="Description" rows={2} value={skuDesc} onChange={(e) => setSkuDesc(e.target.value)} />
                       <div className="flex flex-wrap gap-4 text-xs font-semibold text-[#5C3A35]">
@@ -1081,22 +1088,27 @@ export const AdminDashboardPage: React.FC = () => {
                           <tr className="border-b border-[#EADBC6] text-[#8C6660] uppercase">
                             <th className="py-2 pr-3">SKU / Name</th>
                             <th className="py-2 pr-3">Price</th>
-                            <th className="py-2 pr-3">Food + Pack COGS</th>
-                            <th className="py-2 pr-3">Active</th>
+                            <th className="py-2 pr-3">COGS</th>
+                            <th className="py-2 pr-3">Status</th>
                             <th className="py-2">Edit</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#F6EFE4]">
                           {data.products.map((p) => {
                             const active = p.is_active !== false && String(p.is_active).toUpperCase() !== 'FALSE';
+                            const imgStr = String(p.image_key || '');
+                            const hasPhotoUrl =
+                              imgStr.startsWith('http') || imgStr.startsWith('./') || imgStr.startsWith('/');
                             return (
                               <tr key={p.product_id}>
                                 <td className="py-2.5 pr-3">
                                   <p className="font-bold text-[#2D1614]">{p.name}</p>
-                                  <p className="text-[#8C6660]">{p.sku} • {p.image_key}</p>
+                                  <p className="text-[11px] text-[#8C6660]">
+                                    {p.sku} • {hasPhotoUrl ? '📷 Photo linked' : imgStr}
+                                  </p>
                                 </td>
-                                <td className="num-tabular py-2.5 pr-3 font-bold">{formatInr(p.base_price_inr)}</td>
-                                <td className="num-tabular py-2.5 pr-3">
+                                <td className="num-tabular py-2.5 pr-3 font-bold whitespace-nowrap">{formatInr(p.base_price_inr)}</td>
+                                <td className="num-tabular py-2.5 pr-3 whitespace-nowrap">
                                   {formatInr(Number(p.cogs_estimate_inr || 0) + Number(p.packaging_cost_inr || 0))}
                                 </td>
                                 <td className="py-2.5 pr-3">
@@ -1206,64 +1218,66 @@ export const AdminDashboardPage: React.FC = () => {
                       <table className="w-full text-left text-xs">
                         <thead>
                           <tr className="border-b border-[#EADBC6] text-[#8C6660] uppercase">
-                            <th className="py-2 pr-3">Date / Channel</th>
-                            <th className="py-2 pr-3">Customer / Ref</th>
-                            <th className="py-2 pr-3">Gross / Net</th>
-                            <th className="py-2 pr-3">Pay / Order</th>
+                            <th className="py-2 pr-2.5">Date / Channel</th>
+                            <th className="py-2 pr-2.5">Customer / Ref</th>
+                            <th className="py-2 pr-2.5">Gross / Net</th>
+                            <th className="py-2 pr-2.5">Status</th>
                             {isSuperAdmin && <th className="py-2">Actions</th>}
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#F6EFE4]">
                           {data.b2cOrders.slice(0, 30).map((ord) => (
                             <tr key={ord.b2c_order_id}>
-                              <td className="py-2.5 pr-3">
-                                <p className="font-semibold">{ord.order_date}</p>
+                              <td className="py-2.5 pr-2.5 whitespace-nowrap">
+                                <p className="font-semibold">{String(ord.order_date).slice(0, 10)}</p>
                                 <StatusBadge status={ord.source_channel} />
                               </td>
-                              <td className="py-2.5 pr-3">
+                              <td className="py-2.5 pr-2.5">
                                 <p className="font-bold">{ord.customer_name}</p>
-                                <p className="text-[#8C6660]">{ord.utr_ref || ord.external_ref || ord.delivery_slot}</p>
+                                <p className="text-[11px] text-[#8C6660]">{ord.utr_ref || ord.external_ref || ord.delivery_slot}</p>
                               </td>
-                              <td className="num-tabular py-2.5 pr-3">
+                              <td className="num-tabular py-2.5 pr-2.5 whitespace-nowrap">
                                 <p>{formatInr(ord.gross_amount_inr)}</p>
                                 <p className="font-bold text-[#059669]">Net {formatInr(ord.net_payout_inr)}</p>
                               </td>
-                              <td className="py-2.5 pr-3 space-y-1">
+                              <td className="py-2.5 pr-2.5 space-y-1">
                                 <div><StatusBadge status={ord.payment_status} /></div>
                                 <div><StatusBadge status={ord.order_status} /></div>
                               </td>
                               {isSuperAdmin && (
-                                <td className="py-2.5 space-y-1">
-                                  {ord.payment_status !== 'VERIFIED' && ord.payment_status !== 'AGGREGATOR_SETTLED' && (
-                                    <Button
-                                      size="sm"
-                                      variant="mint"
-                                      onClick={() =>
-                                        runAction(`ver-b2c-${ord.b2c_order_id}`, async () => {
-                                          await api.updateB2COrder({ b2c_order_id: ord.b2c_order_id, payment_status: 'VERIFIED' });
-                                          showToast('Payment verified!', 'success');
-                                          await loadOverview();
-                                        })
-                                      }
-                                    >
-                                      Verify Pay
-                                    </Button>
-                                  )}
-                                  {ord.order_status !== 'COMPLETED' && ord.order_status !== 'CANCELLED' && (
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      onClick={() =>
-                                        runAction(`comp-b2c-${ord.b2c_order_id}`, async () => {
-                                          await api.updateB2COrder({ b2c_order_id: ord.b2c_order_id, order_status: 'COMPLETED' });
-                                          showToast('Order completed!', 'success');
-                                          await loadOverview();
-                                        })
-                                      }
-                                    >
-                                      Complete
-                                    </Button>
-                                  )}
+                                <td className="py-2.5">
+                                  <div className="flex flex-col gap-1">
+                                    {ord.payment_status !== 'VERIFIED' && ord.payment_status !== 'AGGREGATOR_SETTLED' && (
+                                      <Button
+                                        size="sm"
+                                        variant="mint"
+                                        onClick={() =>
+                                          runAction(`ver-b2c-${ord.b2c_order_id}`, async () => {
+                                            await api.updateB2COrder({ b2c_order_id: ord.b2c_order_id, payment_status: 'VERIFIED' });
+                                            showToast('Payment verified!', 'success');
+                                            await loadOverview();
+                                          })
+                                        }
+                                      >
+                                        Verify
+                                      </Button>
+                                    )}
+                                    {ord.order_status !== 'COMPLETED' && ord.order_status !== 'CANCELLED' && (
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() =>
+                                          runAction(`comp-b2c-${ord.b2c_order_id}`, async () => {
+                                            await api.updateB2COrder({ b2c_order_id: ord.b2c_order_id, order_status: 'COMPLETED' });
+                                            showToast('Order completed!', 'success');
+                                            await loadOverview();
+                                          })
+                                        }
+                                      >
+                                        Complete
+                                      </Button>
+                                    )}
+                                  </div>
                                 </td>
                               )}
                             </tr>
@@ -1314,9 +1328,9 @@ export const AdminDashboardPage: React.FC = () => {
                       value={batchShift}
                       onChange={(e) => setBatchShift(e.target.value as 'MORNING_B2B' | 'MIDDAY_QA' | 'EVENING_B2C')}
                       options={[
-                        { value: 'MORNING_B2B', label: 'Shift 1: Morning B2B Vada (175°C)' },
-                        { value: 'MIDDAY_QA', label: 'Midday 90-Min Sanitation Changeover' },
-                        { value: 'EVENING_B2C', label: 'Shift 2: Evening B2C Donuts (180°C)' },
+                        { value: 'MORNING_B2B', label: 'Shift 1: Morning B2B (175°C)' },
+                        { value: 'MIDDAY_QA', label: 'Midday 90-Min QA Changeover' },
+                        { value: 'EVENING_B2C', label: 'Shift 2: Evening B2C (180°C)' },
                       ]}
                     />
                   </div>
@@ -1367,7 +1381,7 @@ export const AdminDashboardPage: React.FC = () => {
                         {data.productionBatches.slice(0, 25).map((b) => (
                           <tr key={b.batch_id}>
                             <td className="py-2.5 pr-3">
-                              <p className="font-semibold">{b.batch_date}</p>
+                              <p className="font-semibold">{String(b.batch_date).slice(0, 10)}</p>
                               <StatusBadge status={b.shift} />
                             </td>
                             <td className="num-tabular py-2.5 pr-3">
@@ -1389,80 +1403,182 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
           )}
 
-          {/* TAB 5: INVENTORY */}
+          {/* TAB 5: INVENTORY (WITH ADD NEW INVENTORY ITEM FORM) */}
           {tab === 'inventory' && (
-            <Card>
-              <h2 className="text-lg font-bold text-[#2D1614]">Kolkata Wholesale Stock &amp; Oil Drums</h2>
-              <p className="mt-1 text-xs text-[#5C3A35]">
-                Adjust stock on purchase (+qty) or consumption (-qty). Restocking can auto-log verified Raw Material outlay into the Ledger.
-              </p>
-              <div className="mt-4 overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-[#EADBC6] text-[#8C6660] uppercase">
-                      <th className="py-2 pr-3">Ingredient / Packaging</th>
-                      <th className="py-2 pr-3">Shift</th>
-                      <th className="py-2 pr-3">Stock / Reorder</th>
-                      <th className="py-2 pr-3">Unit Cost</th>
-                      <th className="py-2">Adjust Stock</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#F6EFE4]">
-                    {data.inventory.map((it) => {
-                      const isLow = Number(it.current_stock) <= Number(it.reorder_level);
-                      return (
-                        <tr key={it.item_id} className={isLow ? 'bg-[#FFFBEB]/60' : undefined}>
-                          <td className="py-3 pr-3 font-bold text-[#2D1614]">
-                            {it.item_name}
-                            {isLow && <span className="ml-2 text-[10px] font-bold text-[#DC2626]">LOW</span>}
-                          </td>
-                          <td className="py-3 pr-3"><Badge tone="neutral">{it.shift_tag}</Badge></td>
-                          <td className="num-tabular py-3 pr-3">
-                            <strong>{it.current_stock} {it.unit}</strong>{' '}
-                            <span className="text-[#8C6660]">(min {it.reorder_level})</span>
-                          </td>
-                          <td className="num-tabular py-3 pr-3">{formatInr(it.unit_cost_inr)}/{it.unit}</td>
-                          <td className="py-3">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <input
-                                type="number"
-                                step="0.5"
-                                placeholder="+/- qty"
-                                value={invDeltaByItem[it.item_id] || ''}
-                                onChange={(e) =>
-                                  setInvDeltaByItem((prev) => ({ ...prev, [it.item_id]: e.target.value }))
-                                }
-                                className="w-20 rounded-lg border border-[#D8C09E] px-2 py-1 text-xs"
-                              />
-                              <Button
-                                size="sm"
-                                variant="mint"
-                                onClick={() =>
-                                  runAction(`inv-${it.item_id}`, async () => {
-                                    const delta = Number(invDeltaByItem[it.item_id] || 0);
-                                    if (!delta) return;
-                                    await api.adjustInventory({
-                                      item_id: it.item_id,
-                                      delta_qty: delta,
-                                      record_purchase_expense: delta > 0,
-                                    });
-                                    setInvDeltaByItem((prev) => ({ ...prev, [it.item_id]: '' }));
-                                    showToast('Inventory updated!', 'success');
-                                    await loadOverview();
-                                  })
-                                }
-                              >
-                                Apply
-                              </Button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
+            <div className="grid gap-6 xl:grid-cols-12">
+              <Card className="xl:col-span-4">
+                <div className="flex items-center gap-2">
+                  <Plus className="h-5 w-5 text-[#059669]" />
+                  <h2 className="text-lg font-bold text-[#2D1614]">Add New Inventory Item</h2>
+                </div>
+                <p className="mt-1 text-xs text-[#5C3A35]">
+                  Add scratch ingredients (Eggs, Maida, Butter, Yeast, Milk Powder) or new packaging items.
+                </p>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    runAction('add-inv-item', async () => {
+                      await api.addInventoryItem({
+                        item_name: newInvName,
+                        shift_tag: newInvShift,
+                        unit: newInvUnit,
+                        current_stock: Number(newInvStock),
+                        reorder_level: Number(newInvReorder),
+                        unit_cost_inr: Number(newInvCost),
+                        record_purchase_expense: newInvRecordExpense,
+                      });
+                      setNewInvName('');
+                      setNewInvStock('0');
+                      setNewInvCost('0');
+                      showToast('New inventory item added!', 'success');
+                      await loadOverview();
+                    });
+                  }}
+                  className="mt-4 space-y-3"
+                >
+                  <InputField
+                    label="Ingredient / Item Name"
+                    required
+                    value={newInvName}
+                    onChange={(e) => setNewInvName(e.target.value)}
+                    placeholder="e.g. Fresh Eggs / Maida Flour / Butter"
+                  />
+                  <div className="grid grid-cols-2 gap-3">
+                    <SelectField
+                      label="Shift Tag"
+                      value={newInvShift}
+                      onChange={(e) => setNewInvShift(e.target.value as 'MORNING' | 'EVENING' | 'SHARED')}
+                      options={[
+                        { value: 'EVENING', label: 'Evening (Donuts)' },
+                        { value: 'MORNING', label: 'Morning (Vada)' },
+                        { value: 'SHARED', label: 'Shared Facility' },
+                      ]}
+                    />
+                    <SelectField
+                      label="Unit"
+                      value={newInvUnit}
+                      onChange={(e) => setNewInvUnit(e.target.value as 'KG' | 'LITRE' | 'PCS' | 'BOX')}
+                      options={[
+                        { value: 'KG', label: 'KG' },
+                        { value: 'LITRE', label: 'LITRE' },
+                        { value: 'PCS', label: 'PCS (e.g. Eggs)' },
+                        { value: 'BOX', label: 'BOX' },
+                      ]}
+                    />
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <InputField
+                      label="Initial Qty"
+                      type="number"
+                      step="0.5"
+                      min={0}
+                      value={newInvStock}
+                      onChange={(e) => setNewInvStock(e.target.value)}
+                    />
+                    <InputField
+                      label="Min Alert"
+                      type="number"
+                      step="0.5"
+                      min={0}
+                      value={newInvReorder}
+                      onChange={(e) => setNewInvReorder(e.target.value)}
+                    />
+                    <InputField
+                      label="Cost/Unit ₹"
+                      type="number"
+                      step="0.5"
+                      min={0}
+                      value={newInvCost}
+                      onChange={(e) => setNewInvCost(e.target.value)}
+                    />
+                  </div>
+                  <label className="flex items-center gap-2 text-xs font-semibold text-[#5C3A35] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={newInvRecordExpense}
+                      onChange={(e) => setNewInvRecordExpense(e.target.checked)}
+                    />
+                    Log initial stock cost into Financial Ledger
+                  </label>
+                  <Button type="submit" variant="mint" className="w-full" loading={busyAction === 'add-inv-item'}>
+                    Add Item to Inventory
+                  </Button>
+                </form>
+              </Card>
+
+              <Card className="xl:col-span-8">
+                <h2 className="text-lg font-bold text-[#2D1614]">Kolkata Wholesale Stock &amp; Oil Drums</h2>
+                <p className="mt-1 text-xs text-[#5C3A35]">
+                  Adjust stock on purchase (+qty) or consumption (-qty). Restocking auto-logs verified Raw Material outlay into the Ledger.
+                </p>
+                <div className="mt-4 overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-[#EADBC6] text-[#8C6660] uppercase">
+                        <th className="py-2 pr-3">Ingredient / Packaging</th>
+                        <th className="py-2 pr-3">Shift</th>
+                        <th className="py-2 pr-3">Stock / Min</th>
+                        <th className="py-2 pr-3">Cost/Unit</th>
+                        <th className="py-2">Adjust Stock</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#F6EFE4]">
+                      {data.inventory.map((it) => {
+                        const isLow = Number(it.current_stock) <= Number(it.reorder_level);
+                        return (
+                          <tr key={it.item_id} className={isLow ? 'bg-[#FFFBEB]/60' : undefined}>
+                            <td className="py-3 pr-3 font-bold text-[#2D1614]">
+                              {it.item_name}
+                              {isLow && <span className="ml-2 text-[10px] font-bold text-[#DC2626]">LOW</span>}
+                            </td>
+                            <td className="py-3 pr-3"><Badge tone="neutral">{it.shift_tag}</Badge></td>
+                            <td className="num-tabular py-3 pr-3 whitespace-nowrap">
+                              <strong>{it.current_stock} {it.unit}</strong>{' '}
+                              <span className="text-[#8C6660]">(min {it.reorder_level})</span>
+                            </td>
+                            <td className="num-tabular py-3 pr-3 whitespace-nowrap">{formatInr(it.unit_cost_inr)}/{it.unit}</td>
+                            <td className="py-3">
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  type="number"
+                                  step="0.5"
+                                  placeholder="+/-"
+                                  value={invDeltaByItem[it.item_id] || ''}
+                                  onChange={(e) =>
+                                    setInvDeltaByItem((prev) => ({ ...prev, [it.item_id]: e.target.value }))
+                                  }
+                                  className="w-16 rounded-lg border border-[#D8C09E] px-2 py-1 text-xs"
+                                />
+                                <Button
+                                  size="sm"
+                                  variant="mint"
+                                  onClick={() =>
+                                    runAction(`inv-${it.item_id}`, async () => {
+                                      const delta = Number(invDeltaByItem[it.item_id] || 0);
+                                      if (!delta) return;
+                                      await api.adjustInventory({
+                                        item_id: it.item_id,
+                                        delta_qty: delta,
+                                        record_purchase_expense: delta > 0,
+                                      });
+                                      setInvDeltaByItem((prev) => ({ ...prev, [it.item_id]: '' }));
+                                      showToast('Inventory updated!', 'success');
+                                      await loadOverview();
+                                    })
+                                  }
+                                >
+                                  Apply
+                                </Button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+            </div>
           )}
 
           {/* TAB 6: LEDGER */}
@@ -1554,15 +1670,15 @@ export const AdminDashboardPage: React.FC = () => {
                       <tbody className="divide-y divide-[#F6EFE4]">
                         {data.ledger.slice(0, 40).map((l) => (
                           <tr key={l.entry_id}>
-                            <td className="py-2.5 pr-3">
-                              <p className="font-semibold">{l.entry_date}</p>
+                            <td className="py-2.5 pr-3 whitespace-nowrap">
+                              <p className="font-semibold">{String(l.entry_date).slice(0, 10)}</p>
                               <span className="text-[11px] text-[#8C6660]">{l.entry_type}</span>
                             </td>
                             <td className="py-2.5 pr-3">
                               <p className="font-bold">{l.party_name}</p>
                               <p className="text-[#8C6660]">{l.payment_mode} {l.utr_ref ? `• ${l.utr_ref}` : ''}</p>
                             </td>
-                            <td className="num-tabular py-2.5 pr-3 font-bold">{formatInr(l.amount_inr)}</td>
+                            <td className="num-tabular py-2.5 pr-3 font-bold whitespace-nowrap">{formatInr(l.amount_inr)}</td>
                             <td className="py-2.5 pr-3"><StatusBadge status={l.verification_status} /></td>
                             {isSuperAdmin && (
                               <td className="py-2.5">

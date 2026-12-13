@@ -13,6 +13,7 @@ import {
   Layers,
   MessageCircle,
   Pencil,
+  Plus,
   Printer,
   RefreshCw,
   Settings,
@@ -21,6 +22,7 @@ import {
   Sparkles,
   Store,
   Ticket,
+  Trash2,
   TrendingUp,
   Truck,
   Utensils,
@@ -68,6 +70,26 @@ type AdminTab =
   | 'growth'
   | 'automation';
 
+interface RecipeIngredientRow {
+  id: string;
+  name: string;
+  qtyUsed: number;
+  unit: string;
+  packSize: number;
+  packPriceInr: number;
+}
+
+const INITIAL_RECIPE_ROWS: RecipeIngredientRow[] = [
+  { id: 'ing-egg', name: 'Eggs', qtyUsed: 6, unit: 'pcs', packSize: 1, packPriceInr: 8 },
+  { id: 'ing-flour', name: 'Flour (Maida)', qtyUsed: 825, unit: 'g', packSize: 1000, packPriceInr: 45 },
+  { id: 'ing-sugar', name: 'Sugar', qtyUsed: 125, unit: 'g', packSize: 1000, packPriceInr: 60 },
+  { id: 'ing-butter', name: 'Butter', qtyUsed: 75, unit: 'g', packSize: 100, packPriceInr: 60 },
+  { id: 'ing-yeast', name: 'Yeast', qtyUsed: 9.2, unit: 'g', packSize: 150, packPriceInr: 85 },
+  { id: 'ing-imp', name: 'Bread Improver', qtyUsed: 3.7, unit: 'g', packSize: 500, packPriceInr: 350 },
+  { id: 'ing-milk', name: 'Milk Powder', qtyUsed: 50, unit: 'g', packSize: 1000, packPriceInr: 550 },
+  { id: 'ing-salt', name: 'Salt', qtyUsed: 8, unit: 'g', packSize: 1000, packPriceInr: 28 },
+];
+
 export const AdminDashboardPage: React.FC = () => {
   const { user, refreshBootstrap } = useAuth();
   const { showToast, confirmAction } = useToast();
@@ -88,14 +110,11 @@ export const AdminDashboardPage: React.FC = () => {
   const [aggRef, setAggRef] = useState('');
   const [aggDate, setAggDate] = useState(() => getIstDateString(0));
 
-  // Recipe & Final Cost Engineering Calculator State
+  // Interactive Batch Recipe & Final Cost Calculator State
+  const [recipeRows, setRecipeRows] = useState<RecipeIngredientRow[]>(INITIAL_RECIPE_ROWS);
+  const [batchDonutsYield, setBatchDonutsYield] = useState('75');
+  const [extraPerDonutInr, setExtraPerDonutInr] = useState('1.82'); // Oil ₹0.24 + Glaze ₹1.12 + Topping ₹0.36 + Power ₹0.10
   const [calcPackPcs, setCalcPackPcs] = useState('6');
-  const [calcPremixKg, setCalcPremixKg] = useState('195');
-  const [calcGlazeKg, setCalcGlazeKg] = useState('280');
-  const [calcToppingKg, setCalcToppingKg] = useState('360');
-  const [calcOilLitre, setCalcOilLitre] = useState('120');
-  const [calcGlazeGrams, setCalcGlazeGrams] = useState('4');
-  const [calcToppingGrams, setCalcToppingGrams] = useState('1');
   const [calcWastagePct, setCalcWastagePct] = useState('5');
   const [calcPkgPerBox, setCalcPkgPerBox] = useState('14');
   const [calcTargetPrice, setCalcTargetPrice] = useState('119');
@@ -181,19 +200,47 @@ export const AdminDashboardPage: React.FC = () => {
     [tomorrowB2BTotalPcs]
   );
 
-  // Deterministic Recipe & Box Cost Engineering Math (Kolkata Audit Formula)
-  const recipeCalc = useMemo(() => {
-    const pcs = Math.max(1, Number(calcPackPcs || 6));
-    // 1kg premix + 550g water + 50g butter/oil (₹10) = 1,600g wet batter; 15g per mini donut
-    const wetBatterCostPerGram = (Number(calcPremixKg || 0) + 10) / 1600;
-    const batterPerDonut = 15 * wetBatterCostPerGram;
-    const oilPerDonut = 2 * (Number(calcOilLitre || 0) / 1000); // 2g oil absorbed
-    const glazePerDonut = Number(calcGlazeGrams || 0) * (Number(calcGlazeKg || 0) / 1000);
-    const toppingPerDonut = Number(calcToppingGrams || 0) * (Number(calcToppingKg || 0) / 1000);
-    const powerPerDonut = 0.1;
+  // Interactive Batch Recipe Table Math
+  const updateRecipeRow = (id: string, patch: Partial<RecipeIngredientRow>) => {
+    setRecipeRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  };
 
-    const baseUnitCost = batterPerDonut + oilPerDonut + glazePerDonut + toppingPerDonut + powerPerDonut;
-    const unitFoodCogs = roundCurrency(baseUnitCost * (1 + Math.max(0, Number(calcWastagePct || 0)) / 100));
+  const addRecipeRow = () => {
+    setRecipeRows((prev) => [
+      ...prev,
+      {
+        id: `ing-${Date.now()}`,
+        name: 'New Ingredient',
+        qtyUsed: 0,
+        unit: 'g',
+        packSize: 1000,
+        packPriceInr: 0,
+      },
+    ]);
+  };
+
+  const removeRecipeRow = (id: string) => {
+    setRecipeRows((prev) => prev.filter((r) => r.id !== id));
+  };
+
+  const recipeCalc = useMemo(() => {
+    const totalBatchDoughCost = roundCurrency(
+      recipeRows.reduce((sum, r) => {
+        const packSz = Math.max(0.0001, Number(r.packSize || 0));
+        const rowCost = (Math.max(0, Number(r.qtyUsed || 0)) / packSz) * Math.max(0, Number(r.packPriceInr || 0));
+        return sum + rowCost;
+      }, 0)
+    );
+
+    const yieldCount = Math.max(1, Number(batchDonutsYield || 1));
+    const doughPerDonut = roundCurrency(totalBatchDoughCost / yieldCount);
+    const extras = Math.max(0, Number(extraPerDonutInr || 0));
+    const unitFoodBeforeWaste = doughPerDonut + extras;
+    const unitFoodCogs = roundCurrency(
+      unitFoodBeforeWaste * (1 + Math.max(0, Number(calcWastagePct || 0)) / 100)
+    );
+
+    const pcs = Math.max(1, Number(calcPackPcs || 6));
     const boxFoodCogs = roundCurrency(unitFoodCogs * pcs);
     const boxPkgCost = roundCurrency(Math.max(0, Number(calcPkgPerBox || 0)));
     const finalBoxCost = roundCurrency(boxFoodCogs + boxPkgCost);
@@ -203,6 +250,8 @@ export const AdminDashboardPage: React.FC = () => {
     const aggEcon = calculateB2CChannelEconomics(price, 0, Number(calcCommPct || 28), 0, finalBoxCost);
 
     return {
+      totalBatchDoughCost,
+      doughPerDonut,
       unitFoodCogs,
       boxFoodCogs,
       boxPkgCost,
@@ -211,13 +260,10 @@ export const AdminDashboardPage: React.FC = () => {
       aggEcon,
     };
   }, [
+    recipeRows,
+    batchDonutsYield,
+    extraPerDonutInr,
     calcPackPcs,
-    calcPremixKg,
-    calcGlazeKg,
-    calcToppingKg,
-    calcOilLitre,
-    calcGlazeGrams,
-    calcToppingGrams,
     calcWastagePct,
     calcPkgPerBox,
     calcTargetPrice,
@@ -407,9 +453,8 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Main Layout: Clean Sticky Side Control Panel + Flexible Content Column */}
+      {/* Main Layout: Clean Sticky Left Side Control Panel + Flexible Content Column */}
       <div className="mt-6 flex flex-col gap-6 lg:flex-row lg:items-start">
-        {/* Left Control Side Panel */}
         <aside className="no-print w-full lg:w-64 lg:shrink-0 lg:sticky lg:top-24">
           <div className="rounded-2xl border border-[#EADBC6] bg-white p-3 shadow-box">
             <p className="px-3 pb-2 text-[11px] font-bold uppercase tracking-wider text-[#8C6660]">
@@ -449,7 +494,6 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         </aside>
 
-        {/* Active Module Content */}
         <div className="min-w-0 flex-1 space-y-6">
           {/* TAB 1: OVERVIEW */}
           {tab === 'overview' && (
@@ -763,10 +807,9 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
           )}
 
-          {/* TAB 3: EVENING B2C, RECIPE CALCULATOR & SKU MANAGER */}
+          {/* TAB 3: EVENING B2C, EDITABLE RECIPE CALCULATOR & SKU MANAGER */}
           {tab === 'b2c' && (
             <div className="space-y-6">
-              {/* Recipe & Final Cost Engineering Calculator */}
               {isSuperAdmin && (
                 <Card className="border-2 border-[#FDE68A] bg-[#FFFBEB]/45">
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -774,62 +817,174 @@ export const AdminDashboardPage: React.FC = () => {
                       <Calculator className="h-5 w-5 text-[#D97706]" />
                       <div>
                         <h2 className="text-lg font-bold text-[#2D1614]">
-                          Recipe COGS &amp; Final Price Engineering Calculator
+                          Editable Batch Recipe &amp; Final Cost Calculator
                         </h2>
                         <p className="text-xs text-[#5C3A35]">
-                          Model exact Kolkata wholesale ingredient costs, packaging &amp; margins before locking SKU selling prices.
+                          Formula per ingredient: (Qty Used ÷ Pack Size) × Pack Price. Edit any row below to price your boxes accurately.
                         </p>
                       </div>
                     </div>
-                    <Button size="sm" variant="amber" onClick={applyRecipeToSkuForm}>
-                      Apply to SKU Form Below
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" variant="outline" leftIcon={<Plus className="h-3.5 w-3.5" />} onClick={addRecipeRow}>
+                        Add Ingredient
+                      </Button>
+                      <Button size="sm" variant="amber" onClick={applyRecipeToSkuForm}>
+                        Apply to SKU Form Below
+                      </Button>
+                    </div>
                   </div>
 
-                  <div className="mt-4 grid gap-4 xl:grid-cols-12">
-                    <div className="grid gap-3 sm:grid-cols-3 xl:col-span-7">
-                      <InputField label="Pack Size (Pcs)" type="number" min={1} value={calcPackPcs} onChange={(e) => setCalcPackPcs(e.target.value)} />
-                      <InputField label="Premix (₹/kg)" type="number" step="1" value={calcPremixKg} onChange={(e) => setCalcPremixKg(e.target.value)} />
-                      <InputField label="Glaze (₹/kg)" type="number" step="1" value={calcGlazeKg} onChange={(e) => setCalcGlazeKg(e.target.value)} />
-                      <InputField label="Glaze Pick-Up (g/pc)" type="number" step="0.5" value={calcGlazeGrams} onChange={(e) => setCalcGlazeGrams(e.target.value)} />
-                      <InputField label="Toppings (₹/kg)" type="number" step="1" value={calcToppingKg} onChange={(e) => setCalcToppingKg(e.target.value)} />
-                      <InputField label="Topping (g/pc)" type="number" step="0.5" value={calcToppingGrams} onChange={(e) => setCalcToppingGrams(e.target.value)} />
-                      <InputField label="Oil (₹/Litre)" type="number" step="1" value={calcOilLitre} onChange={(e) => setCalcOilLitre(e.target.value)} />
-                      <InputField label="Wastage Buffer %" type="number" step="0.5" value={calcWastagePct} onChange={(e) => setCalcWastagePct(e.target.value)} />
-                      <InputField label="Packaging / Box (₹)" type="number" step="0.5" value={calcPkgPerBox} onChange={(e) => setCalcPkgPerBox(e.target.value)} />
-                      <InputField label="Proposed Price (₹)" type="number" step="1" value={calcTargetPrice} onChange={(e) => setCalcTargetPrice(e.target.value)} />
-                      <InputField label="Zomato/Swiggy Cut %" type="number" step="1" value={calcCommPct} onChange={(e) => setCalcCommPct(e.target.value)} />
-                    </div>
+                  {/* Interactive Recipe Table */}
+                  <div className="mt-4 overflow-x-auto rounded-xl border border-[#EADBC6] bg-white">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-[#EADBC6] bg-[#FFFDF9] text-[#8C6660] uppercase">
+                          <th className="py-2.5 px-3">Ingredient</th>
+                          <th className="py-2.5 px-2">Qty Used</th>
+                          <th className="py-2.5 px-2">Unit</th>
+                          <th className="py-2.5 px-2">Pack Size</th>
+                          <th className="py-2.5 px-2">Pack Price (₹)</th>
+                          <th className="py-2.5 px-3 text-right">Batch Cost</th>
+                          <th className="py-2.5 px-2"></th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#F6EFE4]">
+                        {recipeRows.map((row) => {
+                          const packSz = Math.max(0.0001, Number(row.packSize || 0));
+                          const cost = roundCurrency(
+                            (Math.max(0, Number(row.qtyUsed || 0)) / packSz) * Math.max(0, Number(row.packPriceInr || 0))
+                          );
+                          return (
+                            <tr key={row.id}>
+                              <td className="py-2 px-3">
+                                <input
+                                  type="text"
+                                  value={row.name}
+                                  onChange={(e) => updateRecipeRow(row.id, { name: e.target.value })}
+                                  className="w-full min-w-[120px] rounded-lg border border-[#EADBC6] px-2 py-1 text-xs font-semibold"
+                                />
+                              </td>
+                              <td className="py-2 px-2">
+                                <input
+                                  type="number"
+                                  step="0.1"
+                                  min={0}
+                                  value={row.qtyUsed}
+                                  onChange={(e) => updateRecipeRow(row.id, { qtyUsed: Number(e.target.value) })}
+                                  className="num-tabular w-20 rounded-lg border border-[#EADBC6] px-2 py-1 text-xs"
+                                />
+                              </td>
+                              <td className="py-2 px-2">
+                                <input
+                                  type="text"
+                                  value={row.unit}
+                                  onChange={(e) => updateRecipeRow(row.id, { unit: e.target.value })}
+                                  className="w-14 rounded-lg border border-[#EADBC6] px-2 py-1 text-xs"
+                                />
+                              </td>
+                              <td className="py-2 px-2">
+                                <input
+                                  type="number"
+                                  step="1"
+                                  min={1}
+                                  value={row.packSize}
+                                  onChange={(e) => updateRecipeRow(row.id, { packSize: Number(e.target.value) })}
+                                  className="num-tabular w-20 rounded-lg border border-[#EADBC6] px-2 py-1 text-xs"
+                                />
+                              </td>
+                              <td className="py-2 px-2">
+                                <input
+                                  type="number"
+                                  step="1"
+                                  min={0}
+                                  value={row.packPriceInr}
+                                  onChange={(e) => updateRecipeRow(row.id, { packPriceInr: Number(e.target.value) })}
+                                  className="num-tabular w-20 rounded-lg border border-[#EADBC6] px-2 py-1 text-xs"
+                                />
+                              </td>
+                              <td className="num-tabular py-2 px-3 text-right font-bold text-[#2D1614]">
+                                {formatInr(cost)}
+                              </td>
+                              <td className="py-2 px-2 text-right">
+                                <button
+                                  type="button"
+                                  aria-label={`Remove ${row.name}`}
+                                  onClick={() => removeRecipeRow(row.id)}
+                                  className="p-1 text-[#8C6660] hover:text-[#DC2626] cursor-pointer"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
 
-                    <div className="grid gap-3 sm:grid-cols-2 xl:col-span-5">
-                      <div className="rounded-xl border border-[#EADBC6] bg-white p-3.5">
-                        <p className="text-[11px] font-bold uppercase text-[#8C6660]">Unit Food Cost / Donut</p>
-                        <p className="num-tabular mt-1 text-xl font-extrabold text-[#2D1614]">{formatInr(recipeCalc.unitFoodCogs)}</p>
-                        <p className="mt-1 text-[11px] text-[#5C3A35]">Box Food COGS: {formatInr(recipeCalc.boxFoodCogs)}</p>
+                  {/* Yield, Overhead & Pricing Parameters */}
+                  <div className="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                    <InputField
+                      label="Donuts / Batch"
+                      type="number"
+                      min={1}
+                      value={batchDonutsYield}
+                      onChange={(e) => setBatchDonutsYield(e.target.value)}
+                      helperText="Total pcs from 1 batch"
+                    />
+                    <InputField
+                      label="Oil+Glaze+Power/pc ₹"
+                      type="number"
+                      step="0.05"
+                      min={0}
+                      value={extraPerDonutInr}
+                      onChange={(e) => setExtraPerDonutInr(e.target.value)}
+                      helperText="Default ₹1.82/pc"
+                    />
+                    <InputField label="Wastage %" type="number" step="0.5" value={calcWastagePct} onChange={(e) => setCalcWastagePct(e.target.value)} />
+                    <InputField label="Pack Size (Pcs)" type="number" min={1} value={calcPackPcs} onChange={(e) => setCalcPackPcs(e.target.value)} />
+                    <InputField label="Packaging / Box ₹" type="number" step="0.5" value={calcPkgPerBox} onChange={(e) => setCalcPkgPerBox(e.target.value)} />
+                    <InputField label="Selling Price ₹" type="number" step="1" value={calcTargetPrice} onChange={(e) => setCalcTargetPrice(e.target.value)} />
+                  </div>
+
+                  {/* Deterministic Summary Cards */}
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    <div className="rounded-xl border border-[#EADBC6] bg-white p-3.5">
+                      <p className="text-[11px] font-bold uppercase text-[#8C6660]">Total Batch Dough Cost</p>
+                      <p className="num-tabular mt-1 text-xl font-extrabold text-[#2D1614]">{formatInr(recipeCalc.totalBatchDoughCost)}</p>
+                      <p className="mt-1 text-[11px] text-[#5C3A35]">Dough/pc: {formatInr(recipeCalc.doughPerDonut)} • Food/pc: {formatInr(recipeCalc.unitFoodCogs)}</p>
+                    </div>
+                    <div className="rounded-xl border border-[#EADBC6] bg-white p-3.5">
+                      <p className="text-[11px] font-bold uppercase text-[#8C6660]">Final Box Cost ({calcPackPcs} Pcs)</p>
+                      <p className="num-tabular mt-1 text-xl font-extrabold text-[#D97706]">{formatInr(recipeCalc.finalBoxCost)}</p>
+                      <p className="mt-1 text-[11px] text-[#5C3A35]">Food {formatInr(recipeCalc.boxFoodCogs)} + Pack {formatInr(recipeCalc.boxPkgCost)}</p>
+                    </div>
+                    <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-3.5">
+                      <p className="text-[11px] font-bold uppercase text-[#065F46]">Direct Net Profit (0% Cut)</p>
+                      <p className="num-tabular mt-1 text-xl font-extrabold text-[#059669]">
+                        {formatInr(recipeCalc.directEcon.netContribution)}
+                      </p>
+                      <p className="num-tabular mt-1 text-[11px] font-bold text-[#065F46]">
+                        Margin: {recipeCalc.directEcon.marginPct}%
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-[#FFC9E1] bg-[#FFE4F0]/50 p-3.5">
+                      <div className="flex items-center justify-between">
+                        <p className="text-[11px] font-bold uppercase text-[#BE1255]">App Net Profit</p>
+                        <input
+                          type="number"
+                          value={calcCommPct}
+                          onChange={(e) => setCalcCommPct(e.target.value)}
+                          aria-label="Aggregator Commission Percentage"
+                          className="w-12 rounded border border-[#FFC9E1] bg-white px-1 text-right text-[10px] font-bold"
+                        />
                       </div>
-                      <div className="rounded-xl border border-[#EADBC6] bg-white p-3.5">
-                        <p className="text-[11px] font-bold uppercase text-[#8C6660]">Final Box Cost (Food+Pack)</p>
-                        <p className="num-tabular mt-1 text-xl font-extrabold text-[#D97706]">{formatInr(recipeCalc.finalBoxCost)}</p>
-                        <p className="mt-1 text-[11px] text-[#5C3A35]">Pack: {formatInr(recipeCalc.boxPkgCost)}</p>
-                      </div>
-                      <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-3.5">
-                        <p className="text-[11px] font-bold uppercase text-[#065F46]">Direct Net Profit (0% Cut)</p>
-                        <p className="num-tabular mt-1 text-xl font-extrabold text-[#059669]">
-                          {formatInr(recipeCalc.directEcon.netContribution)}
-                        </p>
-                        <p className="num-tabular mt-1 text-[11px] font-bold text-[#065F46]">
-                          Margin: {recipeCalc.directEcon.marginPct}%
-                        </p>
-                      </div>
-                      <div className="rounded-xl border border-[#FFC9E1] bg-[#FFE4F0]/50 p-3.5">
-                        <p className="text-[11px] font-bold uppercase text-[#BE1255]">App Net Profit ({calcCommPct}% Cut)</p>
-                        <p className="num-tabular mt-1 text-xl font-extrabold text-[#BE1255]">
-                          {formatInr(recipeCalc.aggEcon.netContribution)}
-                        </p>
-                        <p className="num-tabular mt-1 text-[11px] font-bold text-[#BE1255]">
-                          Margin: {recipeCalc.aggEcon.marginPct}%
-                        </p>
-                      </div>
+                      <p className="num-tabular mt-1 text-xl font-extrabold text-[#BE1255]">
+                        {formatInr(recipeCalc.aggEcon.netContribution)}
+                      </p>
+                      <p className="num-tabular mt-1 text-[11px] font-bold text-[#BE1255]">
+                        Margin: {recipeCalc.aggEcon.marginPct}% (@ {calcCommPct}% cut)
+                      </p>
                     </div>
                   </div>
                 </Card>
@@ -1503,7 +1658,7 @@ export const AdminDashboardPage: React.FC = () => {
                   </p>
                   <div className="mt-4 rounded-xl border border-[#A7F3D0] bg-white p-3 text-xs leading-relaxed text-[#2D1614] space-y-2">
                     <p>
-                      🍩 <strong>Fresh Eggless Mini Donut 6-Packs in Garia!</strong>
+                      🍩 <strong>Fresh Mini Donut 6-Packs in Garia!</strong>
                     </p>
                     <p>
                       Skip Swiggy/Zomato commission — order direct from our kitchen at {formatInr(99, false)} / {formatInr(119, false)} per pack!
@@ -1516,7 +1671,7 @@ export const AdminDashboardPage: React.FC = () => {
                   <a
                     href={buildWhatsAppUrl(
                       '',
-                      `🍩 Fresh Eggless Mini Donut 6-Packs in Garia!\nSkip food-app markup & pool ₹${settingsForm.free_delivery_threshold_inr || 350}+ for FREE delivery:\n${window.location.origin + window.location.pathname}#/menu`
+                      `🍩 Fresh Mini Donut 6-Packs in Garia!\nSkip food-app markup & pool ₹${settingsForm.free_delivery_threshold_inr || 350}+ for FREE delivery:\n${window.location.origin + window.location.pathname}#/menu`
                     )}
                     target="_blank"
                     rel="noopener noreferrer"
